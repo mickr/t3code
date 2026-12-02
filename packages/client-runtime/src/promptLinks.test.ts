@@ -36,7 +36,9 @@ describe("findPromptLinkProjects", () => {
       { id: "older", repositoryIdentity: identity("github.com/pingdotgg/t3code") },
     ];
     const ids = (owner: string, name: string) =>
-      findPromptLinkProjects(projects, { owner, name }).map((project) => project.id);
+      findPromptLinkProjects(projects, { host: "github.com", owner, name }).map(
+        (project) => project.id,
+      );
     expect(ids("pingdotgg", "t3code")).toEqual(["recent", "older"]);
     expect(ids("me", "t3code")).toEqual(["fork"]);
     expect(ids("gitlab", "x")).toEqual([]);
@@ -49,10 +51,25 @@ describe("findPromptLinkProjects", () => {
       { id: "gitlab", repositoryIdentity: identity("gitlab.com/pingdotgg/t3code") },
     ];
     expect(
-      findPromptLinkProjects(projects, { owner: "pingdotgg", name: "t3code" }).map(
-        (project) => project.id,
-      ),
+      findPromptLinkProjects(projects, {
+        host: "github.com",
+        owner: "pingdotgg",
+        name: "t3code",
+      }).map((project) => project.id),
     ).toEqual(["gitcafe", "staging"]);
+  });
+
+  it("matches a GitHub Enterprise link only to a checkout from that host", () => {
+    const projects = [
+      { id: "github", repositoryIdentity: identity("github.com/box/switchbox") },
+      { id: "enterprise", repositoryIdentity: identity("git.dev.box.net/box/switchbox") },
+    ];
+    const ids = (host: string) =>
+      findPromptLinkProjects(projects, { host, owner: "Box", name: "switchbox" }).map(
+        (project) => project.id,
+      );
+    expect(ids("git.dev.box.net")).toEqual(["enterprise"]);
+    expect(ids("github.com")).toEqual(["github"]);
   });
 });
 
@@ -80,9 +97,37 @@ describe("findPromptLinkPullRequestThread", () => {
         thread("parent", "2026-01-02T00:00:00.000Z", false),
         thread("side-chat", "2026-01-03T00:00:00.000Z", true),
       ],
-      { owner: "acme", name: "web", number: 7 },
+      { host: "github.com", owner: "acme", name: "web", number: 7 },
     );
     expect(found?.id).toBe("parent");
+  });
+
+  it("finds a GitHub Enterprise pull request's thread by its host, not a same-named GitHub one", () => {
+    const link = (host: string): ThreadPullRequestLink => ({
+      host,
+      repository: "box/switchbox",
+      number: 110,
+      url: `https://${host}/box/switchbox/pull/110`,
+      source: "manual",
+      linkedAt: "2026-01-01T00:00:00.000Z",
+      snapshot: null,
+      stack: null,
+    });
+    const threads = [
+      {
+        id: "enterprise",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        pullRequests: [link("git.dev.box.net")],
+      },
+      { id: "github", updatedAt: "2026-01-02T00:00:00.000Z", pullRequests: [link("github.com")] },
+    ];
+    const found = findPromptLinkPullRequestThread(threads, {
+      host: "git.dev.box.net",
+      owner: "Box",
+      name: "switchbox",
+      number: 110,
+    });
+    expect(found?.id).toBe("enterprise");
   });
 });
 

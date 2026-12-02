@@ -46,10 +46,7 @@ export function promptLinkRepositoryOf(
 ): PromptLinkRepository | null {
   const identity = project?.repositoryIdentity;
   if (identity == null) return null;
-  const key = repositoryGroupingKeyOf(identity);
-  return key.startsWith("github.com/")
-    ? parsePromptLinkRepository(key.slice("github.com/".length))
-    : null;
+  return parsePromptLinkRepository(`https://${repositoryGroupingKeyOf(identity)}`);
 }
 
 export function composerPromptLink(input: {

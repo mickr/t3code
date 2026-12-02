@@ -6,7 +6,7 @@ Links **never** auto-send or change your permission mode, branch, or worktree. T
 
 ## Create a link
 
-- **From the composer**: Open the command palette and choose **Copy prompt link** (or **Copy prompt link with repo and model** on GitHub projects).
+- **From the composer**: Open the command palette and choose **Copy prompt link** (or **Copy prompt link with repo and model** on projects with an `owner/name` remote, such as GitHub or GitHub Enterprise).
 - **From a sent message**: Click **Copy prompt link**.
 - **By hand** (URL-encode the prompt, e.g. with `encodeURIComponent`):
 
@@ -16,13 +16,13 @@ https://app.t3.codes/new?prompt=Fix%20the%20build&repo=owner/name&provider=codex
 https://app.t3.codes/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 ```
 
-| Parameter  | Description                                                       |
-| ---------- | ----------------------------------------------------------------- |
-| `prompt`   | Draft text (up to 8,000 characters). Required unless `pr` is set. |
-| `repo`     | GitHub repository (`owner/name` or URL).                          |
-| `provider` | Provider ID (e.g. `codex`, `claude`).                             |
-| `model`    | Model ID or name for that provider.                               |
-| `pr`       | GitHub pull request (`owner/name/123` or URL).                    |
+| Parameter  | Description                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `prompt`   | Draft text (up to 8,000 characters). Required unless `pr` is set.                            |
+| `repo`     | Repository: `owner/name` on GitHub, or its URL on any host, such as GitHub Enterprise.       |
+| `provider` | Provider ID (e.g. `codex`, `claude`).                                                        |
+| `model`    | Model ID or name for that provider.                                                          |
+| `pr`       | Pull request: `owner/name/123` on GitHub, or its URL on any host, such as GitHub Enterprise. |
 
 ## How links open
 

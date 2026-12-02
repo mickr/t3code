@@ -7,6 +7,9 @@ import {
   parseThreadLinkPrompt,
   promptLinkAppPath,
   promptLinkDeepLink,
+  promptLinkPullRequestUrl,
+  promptLinkRepositoryCloneUrl,
+  promptLinkRepositoryLabel,
   sanitizeLinkedPrompt,
   withoutPromptLinkParams,
 } from "./promptLinks.ts";
@@ -48,7 +51,7 @@ describe("parseNewThreadLink", () => {
       value: {
         kind: "new",
         prompt: { text: "Rate me", hiddenCharacters: 0 },
-        repository: { owner: "pingdotgg", name: "t3code" },
+        repository: { host: "github.com", owner: "pingdotgg", name: "t3code" },
         provider: "codex",
         model: "gpt-5",
       },
@@ -60,6 +63,7 @@ describe("parseNewThreadLink", () => {
     ]) {
       const link = parseNewThreadLink(new URLSearchParams({ prompt: "x", repo }).toString());
       expect(link.ok && link.value.kind === "new" && link.value.repository).toEqual({
+        host: "github.com",
         owner: "octocat",
         name: "Hello-World",
       });
@@ -76,11 +80,51 @@ describe("parseNewThreadLink", () => {
         ok: true,
         value: {
           kind: "pull-request",
-          pullRequest: { owner: "pingdotgg", name: "t3code", number: 42 },
+          pullRequest: { host: "github.com", owner: "pingdotgg", name: "t3code", number: 42 },
           prompt: null,
         },
       });
     }
+  });
+
+  it("keeps a repository or pull request's host, so a GitHub Enterprise link finds its checkout", () => {
+    const repo = parseNewThreadLink(
+      new URLSearchParams({
+        prompt: "x",
+        repo: "https://git.dev.box.net/Box/switchbox.git",
+      }).toString(),
+    );
+    expect(repo.ok && repo.value.kind === "new" && repo.value.repository).toEqual({
+      host: "git.dev.box.net",
+      owner: "Box",
+      name: "switchbox",
+    });
+    const pr = parseNewThreadLink(
+      `?pr=${encodeURIComponent("https://git.dev.box.net/Box/switchbox/pull/110")}`,
+    );
+    expect(pr.ok && pr.value.kind === "pull-request" && pr.value.pullRequest).toEqual({
+      host: "git.dev.box.net",
+      owner: "Box",
+      name: "switchbox",
+      number: 110,
+    });
+    expect(
+      promptLinkPullRequestUrl({
+        host: "git.dev.box.net",
+        owner: "Box",
+        name: "switchbox",
+        number: 110,
+      }),
+    ).toBe("https://git.dev.box.net/Box/switchbox/pull/110");
+  });
+
+  it("names the host wherever a clone would come from, unless it is GitHub", () => {
+    const enterprise = { host: "git.dev.box.net", owner: "Box", name: "switchbox" };
+    expect(promptLinkRepositoryLabel(enterprise)).toBe("git.dev.box.net/Box/switchbox");
+    expect(promptLinkRepositoryCloneUrl(enterprise)).toBe(
+      "https://git.dev.box.net/Box/switchbox.git",
+    );
+    expect(promptLinkRepositoryLabel({ ...enterprise, host: "github.com" })).toBe("Box/switchbox");
   });
 
   it("refuses links it cannot open safely", () => {
@@ -93,6 +137,15 @@ describe("parseNewThreadLink", () => {
       parseNewThreadLink(new URLSearchParams({ prompt: "x", repo: treeLink }).toString()).ok,
     ).toBe(false);
     expect(parseNewThreadLink(`?prompt=${"x".repeat(8_001)}`).ok).toBe(false);
+    // The label shows the host the clone would come from; a login or port would hide part of it.
+    for (const repo of [
+      "https://evil@git.dev.box.net/Box/switchbox",
+      "https://git.dev.box.net:8443/Box/switchbox",
+    ]) {
+      expect(parseNewThreadLink(new URLSearchParams({ prompt: "x", repo }).toString()).ok).toBe(
+        false,
+      );
+    }
   });
 });
 
@@ -111,7 +164,7 @@ describe("link round trips", () => {
   it("builds a link that parses back to the same prompt", () => {
     const link = buildNewThreadLink({
       prompt: "Swear count & rating?",
-      repository: { owner: "pingdotgg", name: "t3code" },
+      repository: { host: "github.com", owner: "pingdotgg", name: "t3code" },
       provider: "claudeAgent",
       model: "opus",
     });
@@ -121,6 +174,14 @@ describe("link round trips", () => {
     expect(parsed.ok && parsed.value.kind === "new" && parsed.value.prompt.text).toBe(
       "Swear count & rating?",
     );
+  });
+
+  it("round-trips a GitHub Enterprise repository through a copied link", () => {
+    const repository = { host: "git.dev.box.net", owner: "Box", name: "switchbox" };
+    const link = buildNewThreadLink({ prompt: "Review it", repository });
+    expect(new URL(link).searchParams.get("repo")).toBe("https://git.dev.box.net/Box/switchbox");
+    const parsed = parseNewThreadLink(new URL(link).search);
+    expect(parsed.ok && parsed.value.kind === "new" && parsed.value.repository).toEqual(repository);
   });
 
   it("opens a copied thread link in the app at that thread", () => {

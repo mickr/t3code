@@ -4,6 +4,7 @@ import { parseUrl } from "./url.ts";
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
 
 export interface PromptLinkRepository {
+  readonly host: string;
   readonly owner: string;
   readonly name: string;
 }
@@ -67,41 +68,60 @@ export function sanitizeLinkedPrompt(raw: string): LinkedPrompt {
   return { text: text.trim(), hiddenCharacters };
 }
 
+// A bare `owner/name` is GitHub's; any other host, such as GitHub Enterprise, needs a full URL.
+const GITHUB_HOST = "github.com";
+const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const NAME = /^[A-Za-z0-9._-]{1,100}$/;
+// No userinfo or port: the host is shown to the user as where a clone would come from.
+const URL_PREFIX = String.raw`^https?:\/\/([^/?#@:]+)\/([^/?#]+)\/([^/?#]+)`;
+const REPOSITORY_URL = new RegExp(String.raw`${URL_PREFIX}\/?(?:[?#].*)?$`, "i");
+const PULL_REQUEST_URL = new RegExp(String.raw`${URL_PREFIX}\/pull\/(\d+)(?:[/?#].*)?$`, "i");
 
-function repositoryOf(owner: string, name: string): PromptLinkRepository | null {
+function repositoryOf(host: string, owner: string, name: string): PromptLinkRepository | null {
+  const lowerHost = host.toLowerCase();
+  const normalizedHost = lowerHost === `www.${GITHUB_HOST}` ? GITHUB_HOST : lowerHost;
   const trimmedName = name.replace(/\.git$/i, "");
-  if (!OWNER.test(owner) || !NAME.test(trimmedName) || /^\.+$/.test(trimmedName)) return null;
-  return { owner, name: trimmedName };
+  if (!HOST.test(normalizedHost) || !OWNER.test(owner) || !NAME.test(trimmedName)) return null;
+  if (/^\.+$/.test(trimmedName)) return null;
+  return { host: normalizedHost, owner, name: trimmedName };
 }
 
 export function parsePromptLinkRepository(value: string): PromptLinkRepository | null {
   const trimmed = value.trim();
-  const url = /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+)\/([^/?#]+)\/?(?:[?#].*)?$/i.exec(
-    trimmed,
-  );
+  const url = REPOSITORY_URL.exec(trimmed);
+  if (url?.[1] && url[2] && url[3]) return repositoryOf(url[1], url[2], url[3]);
   const short = /^([^/\s]+)\/([^/\s]+)$/.exec(trimmed);
-  const match = url ?? short;
-  return match?.[1] && match[2] ? repositoryOf(match[1], match[2]) : null;
+  return short?.[1] && short[2] ? repositoryOf(GITHUB_HOST, short[1], short[2]) : null;
 }
 
 function parsePromptLinkPullRequest(value: string): PromptLinkPullRequest | null {
   const trimmed = value.trim();
-  const match =
-    /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+)\/([^/?#]+)\/pull\/(\d+)(?:[/?#].*)?$/i.exec(
-      trimmed,
-    ) ?? /^([^/\s#]+)\/([^/\s#]+)(?:\/|#)(\d+)$/.exec(trimmed);
-  if (!match?.[1] || !match[2] || !match[3]) return null;
-  const repository = repositoryOf(match[1], match[2]);
-  const number = Number(match[3]);
-  return repository && Number.isSafeInteger(number) && number > 0
-    ? { ...repository, number }
+  const url = PULL_REQUEST_URL.exec(trimmed);
+  const short = url ? null : /^([^/\s#]+)\/([^/\s#]+)(?:\/|#)(\d+)$/.exec(trimmed);
+  const [host, owner, name, number] = url
+    ? [url[1], url[2], url[3], url[4]]
+    : [GITHUB_HOST, short?.[1], short?.[2], short?.[3]];
+  if (!host || !owner || !name || !number) return null;
+  const repository = repositoryOf(host, owner, name);
+  const parsedNumber = Number(number);
+  return repository && Number.isSafeInteger(parsedNumber) && parsedNumber > 0
+    ? { ...repository, number: parsedNumber }
     : null;
 }
 
+/** `owner/name` on GitHub; with its host anywhere else, so a link can't pass one off as the other. */
+export function promptLinkRepositoryLabel(repository: PromptLinkRepository): string {
+  const path = `${repository.owner}/${repository.name}`;
+  return repository.host === GITHUB_HOST ? path : `${repository.host}/${path}`;
+}
+
+export function promptLinkRepositoryCloneUrl(repository: PromptLinkRepository): string {
+  return `https://${repository.host}/${repository.owner}/${repository.name}.git`;
+}
+
 export function promptLinkPullRequestUrl(pullRequest: PromptLinkPullRequest): string {
-  return `https://github.com/${pullRequest.owner}/${pullRequest.name}/pull/${pullRequest.number}`;
+  return `https://${pullRequest.host}/${pullRequest.owner}/${pullRequest.name}/pull/${pullRequest.number}`;
 }
 
 export type PromptLinkError =
@@ -201,7 +221,11 @@ export function buildNewThreadLink(input: {
   const url = new URL("/new", input.origin ?? DEFAULT_HOSTED_APP_URL);
   url.searchParams.set("prompt", input.prompt);
   if (input.repository) {
-    url.searchParams.set("repo", `${input.repository.owner}/${input.repository.name}`);
+    const { host, owner, name } = input.repository;
+    url.searchParams.set(
+      "repo",
+      host === GITHUB_HOST ? `${owner}/${name}` : `https://${host}/${owner}/${name}`,
+    );
   }
   if (input.provider) url.searchParams.set("provider", input.provider);
   if (input.provider && input.model) url.searchParams.set("model", input.model);

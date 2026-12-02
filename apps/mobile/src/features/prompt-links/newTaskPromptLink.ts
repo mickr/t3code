@@ -20,10 +20,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import type {
-  LinkedPrompt,
-  PromptLinkPullRequest,
-  PromptLinkRepository,
+import {
+  type LinkedPrompt,
+  type PromptLinkPullRequest,
+  type PromptLinkRepository,
+  promptLinkRepositoryCloneUrl,
+  promptLinkRepositoryLabel,
 } from "@t3tools/shared/promptLinks";
 import { parseNewThreadLink } from "@t3tools/shared/promptLinksCopy";
 import { Atom, type AsyncResult } from "effect/reactivity";
@@ -344,12 +346,11 @@ function cloneRepository(repository: PromptLinkRepository, request: LinkedDraftR
     appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId)
       ? request.prompt
       : null;
-  const name = promptLinkRepositoryName(repository);
   dispatchFromNewTask(
     StackActions.push("AddProjectDestination", {
       environmentId,
-      remoteUrl: `https://github.com/${name}.git`,
-      repositoryTitle: name,
+      remoteUrl: promptLinkRepositoryCloneUrl(repository),
+      repositoryTitle: promptLinkRepositoryLabel(repository),
       repositoryName: repository.name,
       ...(prompt ? { prompt: prompt.text } : {}),
     }),
@@ -418,7 +419,7 @@ function resolveLink(linkSearch: string) {
     return;
   }
   Dialog.alert(
-    m(msg`You don't have ${{ repository: promptLinkRepositoryName(repository) }}`),
+    m(msg`You don't have ${{ repository: promptLinkRepositoryLabel(repository) }}`),
     undefined,
     [
       { text: m(msg("Cancel")), style: "cancel" },

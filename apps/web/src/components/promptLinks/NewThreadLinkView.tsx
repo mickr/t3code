@@ -22,6 +22,8 @@ import {
   type NewThreadLink,
   type PromptLinkRepository,
   promptLinkPullRequestUrl,
+  promptLinkRepositoryCloneUrl,
+  promptLinkRepositoryLabel,
 } from "@t3tools/shared/promptLinks";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -216,7 +218,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       return;
     }
     setState({ status: "opening" });
-    const remoteUrl = `https://github.com/${repository.owner}/${repository.name}.git`;
+    const remoteUrl = promptLinkRepositoryCloneUrl(repository);
     const settings = serverConfig.settings;
     const result = await startProjectClone({
       environmentId,
@@ -247,10 +249,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       setState({ status: "missing-repository", repository });
       return;
     }
-    void suggestAppAccessForRemote(
-      environmentId,
-      `https://github.com/${repository.owner}/${repository.name}.git`,
-    );
+    void suggestAppAccessForRemote(environmentId, remoteUrl);
     const project = await waitForProject(
       scopeProjectRef(environmentId, result.value.projectId),
       5_000,
@@ -265,7 +264,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (link.kind === "pull-request") {
       setState({
         status: "failed",
-        title: gt`Cloning ${{ repository: `${repository.owner}/${repository.name}` }}`,
+        title: gt`Cloning ${{ repository: promptLinkRepositoryLabel(repository) }}`,
         message: gt`Open this link again when the clone finishes.`,
       });
       return;
@@ -374,7 +373,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         <LinkPage title={state.title ?? gt`Could not open the link`} description={state.message} />
       );
     case "missing-repository": {
-      const name = `${state.repository.owner}/${state.repository.name}`;
+      const name = promptLinkRepositoryLabel(state.repository);
       return (
         <LinkPage
           title={gt`You don't have ${{ repository: name }}`}
@@ -420,10 +419,10 @@ function PullRequestLinkCheckout({
     warnedRef.current = true;
     warnAboutHiddenCharacters(link.prompt);
   }, [link.prompt]);
-  const { owner, name, number } = link.pullRequest;
+  const label = `${promptLinkRepositoryLabel(link.pullRequest)}#${link.pullRequest.number}`;
   return (
     <LinkPage
-      title={gt`Check out ${{ pullRequest: `${owner}/${name}#${number}` }}?`}
+      title={gt`Check out ${{ pullRequest: label }}?`}
       description={gt`This puts the pull request's code in a new worktree and runs your project's setup script on it.`}
     >
       <Button

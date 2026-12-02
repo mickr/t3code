@@ -2,6 +2,7 @@ import {
   type LinkedPrompt,
   promptLinkAppPath,
   promptLinkDeepLink,
+  promptLinkRepositoryLabel,
 } from "@t3tools/shared/promptLinks";
 import { parseNewThreadLink, parseThreadLinkPrompt } from "@t3tools/shared/promptLinksCopy";
 import { useLocation } from "@tanstack/react-router";
@@ -65,13 +66,14 @@ function summarize(
   const link = parseNewThreadLink(url.search, resolve);
   if (!link.ok) return link;
   if (link.value.kind === "pull-request") {
-    const { owner, name, number } = link.value.pullRequest;
+    const { pullRequest } = link.value;
+    const label = `${promptLinkRepositoryLabel(pullRequest)}#${pullRequest.number}`;
     return {
       ok: true,
       value: {
         ...PROMPT_HEADER,
         prompt: link.value.prompt,
-        details: [resolve(msg`Pull request ${{ pullRequest: `${owner}/${name}#${number}` }}`)],
+        details: [resolve(msg`Pull request ${{ pullRequest: label }}`)],
       },
     };
   }
@@ -83,7 +85,7 @@ function summarize(
       prompt: link.value.prompt,
       details: [
         repository
-          ? resolve(msg`Repository ${{ repository: `${repository.owner}/${repository.name}` }}`)
+          ? resolve(msg`Repository ${{ repository: promptLinkRepositoryLabel(repository) }}`)
           : resolve(msg("No project")),
         ...(provider
           ? [resolve(msg`Model ${{ model: model ? `${provider} ${model}` : provider }}`)]
