@@ -50,6 +50,7 @@ import type {
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
 import {
+  StackedPullRequestSearch,
   PageInfo as ListingPageInfo,
   PullRequestList,
   PullRequestRow,
@@ -871,6 +872,12 @@ export const LenientPullRequestList = GraphQL.query(PullRequestList.name, {
   result: Schema.Struct({
     repository: Schema.NullOr(Schema.Struct({ pullRequests: LenientRows })),
   }),
+});
+
+export const LenientStackedPullRequestSearch = GraphQL.query(StackedPullRequestSearch.name, {
+  document: StackedPullRequestSearch.document,
+  variables: StackedPullRequestSearch.variables,
+  result: LenientPullRequestSearch.result,
 });
 
 type DecodeFailure = Cause.Cause<Schema.SchemaError>;

@@ -1329,6 +1329,39 @@ layer("GitHubPullRequestApi.layer", (it) => {
   );
 
   it.effect(
+    "omits unsupported stack fields from enterprise search, fallback and summary documents",
+    () =>
+      Effect.gen(function* () {
+        const host = "github.example.com";
+        const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+        mockedExecute.mockReturnValueOnce(Effect.succeed(emptySearch()));
+        mockedExecute.mockReturnValueOnce(Effect.succeed(output(listedPullRequests(2, 1))));
+        const batch = yield* cli.listPullRequests({
+          cwd: "/w",
+          repository: "acme/web",
+          host,
+          state: "open",
+          involvement: "all",
+          viewer: "bilal",
+          limit: 10,
+        });
+        expect(batch.items).toHaveLength(2);
+        mockedExecute.mockReturnValueOnce(
+          Effect.succeed(output(encodeJson({ data: { _0_repository: { pullRequest: null } } }))),
+        );
+        const summary = yield* cli
+          .getPullRequestSummary({ cwd: "/w", repository: "acme/web", host, number: 7 })
+          .pipe(Effect.flip, Effect.forkChild);
+        yield* TestClock.adjust("10 millis");
+        expect((yield* Fiber.join(summary))._tag).toBe("GitHubApiNotFoundError");
+        expect(mockedExecute).toHaveBeenCalledTimes(3);
+        for (const index of [0, 1, 2]) {
+          expect(queryAt(index)).not.toMatch(/\bstack(?:Entry)?\b|\$\w*stacks/);
+        }
+      }),
+  );
+
+  it.effect(
     "fails only the pull request GitHub cannot find, and answers the rest of its batch",
     () =>
       Effect.gen(function* () {

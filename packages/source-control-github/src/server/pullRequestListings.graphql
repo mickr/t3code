@@ -18,6 +18,10 @@ fragment PullRequestRow on PullRequest {
   stackEntry @include(if: $stacks) {
     position
   }
+  ...PullRequestRowFields
+}
+
+fragment PullRequestRowFields on PullRequest {
   number
   title
   url
@@ -86,20 +90,14 @@ fragment PullRequestRow on PullRequest {
 # Every repository of a host in one read, which is what makes a listing one request rather than
 # one per repository. `$first` is at most 100: `search` refuses anything larger with
 # EXCESSIVE_PAGINATION.
-query PullRequestSearch(
-  $q: String!
-  $first: Int!
-  $after: String
-  $stacks: Boolean!
-  $stats: Boolean!
-) {
+query PullRequestSearch($q: String!, $first: Int!, $after: String, $stats: Boolean!) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
     pageInfo {
       hasNextPage
       endCursor
     }
     nodes {
-      ...PullRequestRow
+      ...PullRequestRowFields
     }
   }
 }
@@ -112,7 +110,6 @@ query PullRequestList(
   $states: [PullRequestState!]
   $first: Int!
   $after: String
-  $stacks: Boolean!
   $stats: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
@@ -127,8 +124,27 @@ query PullRequestList(
         endCursor
       }
       nodes {
-        ...PullRequestRow
+        ...PullRequestRowFields
       }
+    }
+  }
+}
+
+# Only github.com supports the stack fields in this fragment.
+query StackedPullRequestSearch(
+  $q: String!
+  $first: Int!
+  $after: String
+  $stacks: Boolean!
+  $stats: Boolean!
+) {
+  search(query: $q, type: ISSUE, first: $first, after: $after) {
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    nodes {
+      ...PullRequestRow
     }
   }
 }
