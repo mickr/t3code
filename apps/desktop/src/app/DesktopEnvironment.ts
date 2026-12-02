@@ -155,7 +155,9 @@ const make = Effect.fn("desktop.environment.make")(function* (
           path.join(homeDirectory, "AppData", "Roaming"),
         )
       : input.platform === "darwin"
-        ? path.join(homeDirectory, "Library", "Application Support")
+        ? input.appVersion.includes("-fork.")
+          ? path.join(homeDirectory, ".t3-fork", "electron")
+          : path.join(homeDirectory, "Library", "Application Support")
         : Option.getOrElse(config.xdgConfigHome, () => path.join(homeDirectory, ".config"));
   const baseDir = resolveDesktopBaseDir({
     homeDirectory,
