@@ -5,46 +5,7 @@
 query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks: Boolean!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      number
-      title
-      url
-      state
-      isDraft
-      mergeable
-      reviewDecision
-      additions
-      deletions
-      changedFiles
-      updatedAt
-      mergedAt
-      closedAt
-      headRefName
-      baseRefName
-      author {
-        login
-        avatarUrl
-        ... on User {
-          name
-        }
-      }
-      latestReviews(first: 20) {
-        nodes {
-          state
-          isMinimized
-          author {
-            login
-          }
-        }
-      }
-      commits(last: 1) {
-        nodes {
-          commit {
-            statusCheckRollup {
-              state
-            }
-          }
-        }
-      }
+      ...PullRequestSummaryFields
       stack @include(if: $stacks) {
         number
         size
@@ -52,6 +13,57 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks
       }
       stackEntry @include(if: $stacks) {
         position
+      }
+    }
+  }
+}
+
+query EnterprisePullRequestSummary($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      ...PullRequestSummaryFields
+    }
+  }
+}
+
+fragment PullRequestSummaryFields on PullRequest {
+  number
+  title
+  url
+  state
+  isDraft
+  mergeable
+  reviewDecision
+  additions
+  deletions
+  changedFiles
+  updatedAt
+  mergedAt
+  closedAt
+  headRefName
+  baseRefName
+  author {
+    login
+    avatarUrl
+    ... on User {
+      name
+    }
+  }
+  latestReviews(first: 20) {
+    nodes {
+      state
+      isMinimized
+      author {
+        login
+      }
+    }
+  }
+  commits(last: 1) {
+    nodes {
+      commit {
+        statusCheckRollup {
+          state
+        }
       }
     }
   }
