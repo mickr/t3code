@@ -2798,7 +2798,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
 }
 
 export function resolveDesktopProductName(version: string): string {
-  if (version.includes("-fork.")) return "T3 Code Fork";
+  if (version.includes("-fork.")) return "T3 Code";
   return resolveDesktopUpdateChannel(version) === "nightly"
     ? "T3 Code (Nightly)"
     : (desktopPackageJson.productName ?? "T3 Code");
@@ -2924,7 +2924,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "T3 Code",
-          schemes: version.includes("-fork.") ? ["t3code-fork"] : ["t3code", "t3code-dev"],
+          schemes: version.includes("-fork.") ? ["t3code"] : ["t3code", "t3code-dev"],
         },
         {
           name: "Web site URL",
