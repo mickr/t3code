@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { promptLinkSourceControl } from "@t3tools/client-runtime/prompt-links";
+import { promptLinkSourceControlFor } from "@t3tools/client-runtime/prompt-links";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
@@ -49,7 +49,10 @@ export function promptLinkRepositoryOf(
   const identity = project?.repositoryIdentity;
   if (identity == null) return null;
   const key = sourceControlClients.canonicalRepositoryKey(repositoryGroupingKeyOf(identity));
-  return promptLinkSourceControl.repository(`https://${key}`);
+  // The project vouches for its own host, which may be a GitHub Enterprise Server.
+  return promptLinkSourceControlFor([{ repositoryIdentity: identity }]).repository(
+    `https://${key}`,
+  );
 }
 
 export function composerPromptLink(input: {
