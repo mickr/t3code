@@ -2,6 +2,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type RepositoryIdentity,
+  SourceControlProviderKind,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -143,6 +144,54 @@ describe("parseNewThreadLink", () => {
     for (const pr of ["a/b", "https://example.test/a/b/pull/1", "https://github.com/a/b/pull/0"]) {
       expect(parse({ pr }).ok).toBe(false);
     }
+  });
+
+  describe("a host whose name does not identify it", () => {
+    const enterprise = {
+      host: "git.example.test",
+      path: "team/app",
+      url: "https://git.example.test/team/app",
+    };
+    const onHost = (provider: string) => ({
+      repositoryIdentity: {
+        ...identity("git.example.test/team/other"),
+        provider: SourceControlProviderKind.make(provider),
+      },
+    });
+    const parseWith = (params: Record<string, string>, projects: ReadonlyArray<object>) =>
+      parseNewThreadLink(new URLSearchParams(params).toString(), undefined, undefined, projects);
+
+    it("is refused until a project on it vouches for the provider", () => {
+      const repo = "https://git.example.test/team/app";
+      expect(parse({ prompt: "x", repo }).ok).toBe(false);
+      const link = parseWith({ prompt: "x", repo }, [onHost("github")]);
+      expect(link.ok && link.value.kind === "new" && link.value.repository).toEqual(enterprise);
+    });
+
+    it("reads a pull request there as the vouched provider's", () => {
+      expect(
+        parseWith({ pr: "https://git.example.test/team/app/pull/7/files" }, [onHost("github")]),
+      ).toEqual({
+        ok: true,
+        value: {
+          kind: "pull-request",
+          pullRequest: { repository: enterprise, number: 7, url: `${enterprise.url}/pull/7` },
+          prompt: null,
+        },
+      });
+    });
+
+    it("is not vouched for by a project elsewhere or of an unknown provider", () => {
+      const repo = "https://git.example.test/team/app";
+      const elsewhere = {
+        repositoryIdentity: {
+          ...identity("git.other.test/team/app"),
+          provider: SourceControlProviderKind.make("github"),
+        },
+      };
+      expect(parseWith({ prompt: "x", repo }, [elsewhere]).ok).toBe(false);
+      expect(parseWith({ prompt: "x", repo }, [onHost("unknown")]).ok).toBe(false);
+    });
   });
 });
 

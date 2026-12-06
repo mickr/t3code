@@ -5,13 +5,16 @@ import { NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { SidebarInset } from "../components/ui/sidebar";
 import { useFormattingLocale } from "../i18n/I18nProvider";
+import { useProjects } from "../state/entities";
 
-// The query is read raw: the router's own search parsing turns `prompt=123` into a number.
+// The query is read raw: the router's own search parsing turns `prompt=123` into a number. The
+// user's projects vouch for hosts whose names do not identify them, such as GitHub Enterprise.
 function NewThreadLinkRoute() {
   const search = useLocation({ select: (location) => location.searchStr });
   const resolve = useMessages();
   const locale = useFormattingLocale();
-  const parsed = parseNewThreadLink(search, resolve, { locale });
+  const projects = useProjects();
+  const parsed = parseNewThreadLink(search, resolve, { locale }, projects);
   if (!parsed.ok) {
     return (
       <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">

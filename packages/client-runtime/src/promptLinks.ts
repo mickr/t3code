@@ -56,7 +56,32 @@ function isRepositoryRoot(kind: string, host: string, path: string, webUrl: stri
   return parsed !== null && parsed.link.repository === canonicalRepositoryPath(path);
 }
 
-function readRepository(value: string): PromptLinkRepository | null {
+// The kind a remote on a host no definition recognizes is given.
+const UNKNOWN_KIND = "unknown";
+
+/** A project's repository, which can vouch for its host. */
+interface PromptLinkProject {
+  readonly repositoryIdentity?: RepositoryIdentity | null | undefined;
+}
+
+/**
+ * The provider a project on `host` reports. A host whose name does not say what it is, such as
+ * GitHub Enterprise Server, is known only by a project the user already has there.
+ */
+function vouchedKind(host: string, projects: ReadonlyArray<PromptLinkProject>): string | null {
+  for (const { repositoryIdentity: identity } of projects) {
+    // Canonical keys are `<host>/<path>`, lower case.
+    const provider = identity?.provider;
+    if (provider && provider !== UNKNOWN_KIND && identity.canonicalKey.split("/")[0] === host)
+      return provider;
+  }
+  return null;
+}
+
+function readRepository(
+  value: string,
+  projects: ReadonlyArray<PromptLinkProject>,
+): PromptLinkRepository | null {
   // An issue's page reduces to its repository on some hosts; a link naming one is a mistake.
   if (sourceControlClients.parseIssueUrl(value) !== null) return null;
   let url: URL;
@@ -68,8 +93,10 @@ function readRepository(value: string): PromptLinkRepository | null {
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (url.hostname.toLowerCase() === "www.github.com") url.hostname = "github.com";
   // A link may only clone from a host T3 Code knows.
-  const kind = sourceControlClients.recognizeRemote(url.href)?.kind ?? "unknown";
-  if (kind === "unknown") return null;
+  const recognized = sourceControlClients.recognizeRemote(url.href)?.kind ?? UNKNOWN_KIND;
+  const kind =
+    recognized === UNKNOWN_KIND ? vouchedKind(url.hostname.toLowerCase(), projects) : recognized;
+  if (kind === null) return null;
   const written = url.pathname.replace(/\/+$/u, "").replace(/^\/+/u, "");
   // Most hosts drop a trailing `.git`; one whose repository keys keep it (Azure) names it literally.
   const keepsGitSuffix = /\.git$/iu.test(
@@ -84,31 +111,44 @@ function readRepository(value: string): PromptLinkRepository | null {
   return isRepositoryRoot(kind, host, path, webUrl) ? { host, path, url: webUrl } : null;
 }
 
-/** Reads a link's repository and pull request URLs with every built-in source control host. */
-export const promptLinkSourceControl: PromptLinkSourceControl = {
-  repository: readRepository,
-  pullRequest: (value) => {
-    const parsed = sourceControlClients.parseChangeRequestUrl(value);
-    if (parsed === null) return null;
-    const { definition, link } = parsed;
-    const repository = readRepository(link.repositoryUrl);
-    if (repository === null) return null;
-    const url = definition.changeRequestUrl({
-      host: link.host,
-      repository: repository.path,
-      number: link.number,
-      webUrl: repository.url,
-    });
-    return { repository, number: link.number, url: url ?? value };
-  },
-};
+/**
+ * Reads a link's repository and pull request URLs with every built-in source control host, and
+ * with any other host one of `projects` comes from.
+ */
+export function promptLinkSourceControlFor(
+  projects: ReadonlyArray<PromptLinkProject>,
+): PromptLinkSourceControl {
+  return {
+    repository: (value) => readRepository(value, projects),
+    pullRequest: (value) => readPullRequest(value, projects),
+  };
+}
+
+function readPullRequest(
+  value: string,
+  projects: ReadonlyArray<PromptLinkProject>,
+): PromptLinkPullRequest | null {
+  const parsed = sourceControlClients.parseChangeRequestUrl(value);
+  if (parsed === null) return null;
+  const { definition, link } = parsed;
+  const repository = readRepository(link.repositoryUrl, projects);
+  if (repository === null) return null;
+  const url = definition.changeRequestUrl({
+    host: link.host,
+    repository: repository.path,
+    number: link.number,
+    webUrl: repository.url,
+  });
+  return { repository, number: link.number, url: url ?? value };
+}
 
 export function parseNewThreadLink(
   search: string,
   resolve: M = mFallback,
   options?: PromptLinkFormatOptions,
+  projects: ReadonlyArray<PromptLinkProject> = [],
 ): PromptLinkResult<NewThreadLink> {
-  return parseNewThreadLinkWith(search, promptLinkSourceControl, resolve, options);
+  return parseNewThreadLinkWith(search, promptLinkSourceControlFor(projects), resolve, options);
 }
 
 // GitCafe syncs a repository two-way with GitHub under the same path, so a checkout cloned from
