@@ -3,6 +3,7 @@ import {
   ProviderDriverKind,
   type ProviderOptionDescriptor,
   type ServerProviderModel,
+  type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -122,6 +123,41 @@ function ompModelsFromList(stdout: string): ReadonlyArray<ServerProviderModel> |
   });
 }
 
+const MAX_COMMAND_NAME_LENGTH = 128;
+// The menu shows one line per command, and a user's skills run to well over a hundred entries.
+const MAX_COMMAND_TEXT_LENGTH = 256;
+
+/**
+ * The commands an OMP session advertises, as the composer lists them. Skills and extension
+ * commands stay slash commands under OMP's own names (`skill:tdd`), which is how OMP runs them.
+ */
+export function ompSlashCommands(
+  commands: ReadonlyArray<{
+    readonly name: string;
+    readonly description?: string | null | undefined;
+    readonly input?: { readonly hint?: string | null | undefined } | null | undefined;
+  }>,
+): ReadonlyArray<ServerProviderSlashCommand> {
+  const seen = new Set<string>();
+  return commands.flatMap((command) => {
+    const name = command.name.trim();
+    const key = name.toLowerCase();
+    // T3 Code's own `/model` opens the model picker; OMP's only prints the selection.
+    if (key === "model") return [];
+    if (name.length === 0 || name.length > MAX_COMMAND_NAME_LENGTH || seen.has(key)) return [];
+    seen.add(key);
+    const description = command.description?.trim().slice(0, MAX_COMMAND_TEXT_LENGTH).trim();
+    const hint = command.input?.hint?.trim().slice(0, MAX_COMMAND_TEXT_LENGTH).trim();
+    return [
+      {
+        name,
+        ...(description ? { description } : {}),
+        ...(hint ? { input: { hint } } : {}),
+      },
+    ];
+  });
+}
+
 const snapshot = (
   settings: OmpSettings,
   checkedAt: string,
@@ -138,7 +174,7 @@ const snapshot = (
       settings.customModels,
       EMPTY_CAPABILITIES,
     ),
-    // OMP advertises `compact`, which the adapter sends as a prompt.
+    // Holds until a session advertises OMP's full list; `compact` is always in it.
     slashCommands: [COMPACT_SLASH_COMMAND],
     probe,
   });
