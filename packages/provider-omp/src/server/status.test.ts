@@ -8,7 +8,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { OmpSettings } from "../settings.ts";
-import { checkOmpProviderStatus } from "./status.ts";
+import { checkOmpProviderStatus, ompSlashCommands } from "./status.ts";
 
 const encoder = new TextEncoder();
 const settings = Schema.decodeSync(OmpSettings)({ enabled: true, binaryPath: "/opt/omp/bin/omp" });
@@ -213,5 +213,39 @@ describe("checkOmpProviderStatus", () => {
       assert.deepEqual(invoked, []);
       assert.strictEqual(snapshot.status, "disabled");
     }),
+  );
+});
+
+// Entries recorded from an `omp acp` session's `available_commands_update` on omp 19.4.6.
+it("lists skills and extension commands under the names OMP runs them by", () => {
+  assert.deepEqual(
+    ompSlashCommands([
+      {
+        name: "compact",
+        description: "Compact the conversation",
+        input: { hint: "[soft|remote|snapcompact|handoff] [focus]" },
+      },
+      {
+        name: "skill:tdd",
+        description: "Use only when the user explicitly asks for TDD",
+        input: { hint: "arguments" },
+      },
+      { name: "autoresearch", description: " ", input: null },
+      { name: "model", description: "Show current model selection", input: { hint: "[model]" } },
+      { name: "Compact", description: "a second command by the same name" },
+    ]),
+    [
+      {
+        name: "compact",
+        description: "Compact the conversation",
+        input: { hint: "[soft|remote|snapcompact|handoff] [focus]" },
+      },
+      {
+        name: "skill:tdd",
+        description: "Use only when the user explicitly asks for TDD",
+        input: { hint: "arguments" },
+      },
+      { name: "autoresearch" },
+    ],
   );
 });
