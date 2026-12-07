@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Builds the fork's macOS app and installs it over the previous fork build.
 #
-#   scripts/fork-install.sh [ref] [--open]
+#   scripts/fork-install.sh [ref] [--open] [--publish]
+#
+# --publish also attaches the DMG to a GitHub release on the fork, marked latest, for other Macs:
+# https://github.com/mickr/t3code/releases/latest. The app is unsigned, so a downloaded copy needs
+# `xattr -dr com.apple.quarantine "/Applications/T3 Code.app"` before it opens.
 #
 # The build runs in its own worktree (it stamps the version into package.json files), from
 # `mickr/main` unless a ref is given. A `-fork.` version makes the app "T3 Code" with its own
@@ -10,9 +14,11 @@ set -euo pipefail
 
 REF="mickr/main"
 OPEN=false
+PUBLISH=false
 for arg in "$@"; do
   case "$arg" in
     --open) OPEN=true ;;
+    --publish) PUBLISH=true ;;
     -*) echo "unknown flag: $arg" >&2; exit 2 ;;
     *) REF="$arg" ;;
   esac
@@ -20,6 +26,7 @@ done
 
 REPO="${T3_FORK_REPO:-$HOME/code/t3code}"
 WORKTREE="${T3_FORK_BUILD_DIR:-$HOME/code/t3code-build}"
+FORK_REPO="mickr/t3code"
 APP_ID="local.mickr.t3code.fork"
 APP_NAME="T3 Code.app"
 INSTALL_DIR="/Applications"
@@ -63,6 +70,12 @@ installed="$(defaults read "$INSTALL_DIR/$APP_NAME/Contents/Info" CFBundleShortV
 installed_id="$(defaults read "$INSTALL_DIR/$APP_NAME/Contents/Info" CFBundleIdentifier)"
 echo "Installed $INSTALL_DIR/$APP_NAME $installed ($installed_id)"
 [ "$installed_id" = "$APP_ID" ] || { echo "unexpected bundle id $installed_id" >&2; exit 1; }
+
+if [ "$PUBLISH" = true ]; then
+  gh release create "v$version" "$dmg" --repo "$FORK_REPO" --target "$(git rev-parse HEAD)" \
+    --latest --title "T3 Code $version" \
+    --notes "Fork build of $(git rev-parse --short HEAD) ($REF). Apple Silicon only, unsigned: after copying to /Applications run \`xattr -dr com.apple.quarantine \"/Applications/T3 Code.app\"\`."
+fi
 
 if [ "$OPEN" = true ]; then
   open -b "$APP_ID"
