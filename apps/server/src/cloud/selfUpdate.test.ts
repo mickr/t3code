@@ -1,6 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import {
+  DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
+  type ManagedPolicyDocument,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -33,6 +36,7 @@ interface HarnessOptions {
   readonly beforeDownload?: Effect.Effect<void>;
   readonly httpClient?: HttpClient.HttpClient;
   readonly requestUpdate?: ServiceLauncherClient.ServiceLauncherClient["Service"]["requestUpdate"];
+  readonly markerPublished?: Deferred.Deferred<void>;
   readonly desktopAppUpdate?: DesktopAppUpdate.DesktopAppUpdate["Service"];
   readonly policy?: ManagedPolicyDocument;
 }
@@ -150,7 +154,25 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
   const config = yield* ServerConfig.ServerConfig.pipe(
     Effect.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
   );
+  // The marker rename is the last thing an accepted update writes under baseDir.
+  const { markerPublished } = options;
+  const observedFs = markerPublished
+    ? {
+        ...fs,
+        rename: (from: string, to: string) =>
+          fs
+            .rename(from, to)
+            .pipe(
+              Effect.tap(() =>
+                to.endsWith(DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE)
+                  ? Deferred.succeed(markerPublished, undefined)
+                  : Effect.void,
+              ),
+            ),
+      }
+    : fs;
   const selfUpdate = yield* ServerSelfUpdate.make().pipe(
+    Effect.provideService(FileSystem.FileSystem, observedFs),
     Effect.provideService(ProcessRunner.ProcessRunner, runner),
     Effect.provideService(ServiceLauncherClient.ServiceLauncherClient, launcher),
     Effect.provideService(
@@ -357,13 +379,10 @@ it.layer(NodeServices.layer)("server self update", (it) => {
     Effect.gen(function* () {
       const releaseDownload = yield* Deferred.make<void>();
       const sawDownloading = yield* Deferred.make<void>();
-      const accepted = yield* Deferred.make<void>();
+      const markerPublished = yield* Deferred.make<void>();
       const { selfUpdate, order } = yield* makeHarness({
         beforeDownload: Deferred.await(releaseDownload),
-        requestUpdate: () =>
-          Effect.sync(() => {
-            order.push("accept");
-          }).pipe(Effect.andThen(Deferred.succeed(accepted, undefined)), Effect.as("launcher-id")),
+        markerPublished,
       });
 
       const consumed = yield* ServerSelfUpdate.updateProgressStream(selfUpdate, {
@@ -385,7 +404,8 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       );
 
       yield* Deferred.succeed(releaseDownload, undefined);
-      yield* Deferred.await(accepted);
+      // The update is detached: the harness removes baseDir once this test ends.
+      yield* Deferred.await(markerPublished);
       expect(order).toEqual(["download", "extract", "preflight", "accept"]);
       expect((yield* selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason).toBe(
         "A server update is already in progress.",
