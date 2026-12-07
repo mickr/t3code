@@ -294,9 +294,7 @@ jobs:
     name: Test
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
-    # Fork: on artemis, because mars's Linux VM kernel lacks /proc/<pid>/task/<tid>/children
-    # (CONFIG_PROC_CHILDREN), which the desktop's child-process cleanup and its tests read.
-    runs-on: [self-hosted, Linux, X64, artemis]
+    runs-on: [self-hosted, Linux, mars-linux]
     timeout-minutes: 25
     steps:
       - name: Checkout
