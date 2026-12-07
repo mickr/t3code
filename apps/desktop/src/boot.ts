@@ -6,7 +6,6 @@ if (isMacElectron && require("electron").app?.getVersion().includes("-fork.")) {
   const path = require("node:path");
   const home = require("node:os").homedir();
   process.env.T3CODE_HOME = path.join(home, ".t3-fork");
-  process.env.T3CODE_DISABLE_AUTO_UPDATE = "true";
   require("electron").app.setPath("userData", path.join(home, ".t3-fork", "chromium"));
 }
 
