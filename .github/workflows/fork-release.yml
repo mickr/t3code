@@ -23,7 +23,8 @@ concurrency:
 jobs:
   release:
     if: github.repository == 'mickr/t3code'
-    runs-on: macos-15
+    # The Apple Speech helper targets macOS 26 and needs Xcode 26.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       # As in upstream's workflows: actions/checkout trips over the orphaned gitlinks in .repos.
