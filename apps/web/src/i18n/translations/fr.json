@@ -23138,14 +23138,15 @@
   "b04d07a7e53f477b": "Le modèle OpenRouter qui transcrit votre dictée.",
   "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs",
   "26d330eeb3700e4d": "Éditeurs",
-  "8bea9a0246a94f78": "Apps et commandes à ajouter au menu Ouvrir dans. Le chemin à ouvrir est ajouté à la fin de la commande. Les fichiers dont l’extension figure dans la liste s’ouvrent dans cet éditeur.",
   "3a99603eee7901c5": "Supprimer tous les éditeurs personnalisés",
   "ce7a3d492577eac6": "Tout supprimer",
   "f6769bc4152a684f": ["Éditeur personnalisé ", ["number"]],
   "c1660e80fe748cb8": "Extensions de fichier",
   "64efd00f45a811f0": "md, txt (facultatif)",
   "7a29a35b3c044902": ["Supprimer l’éditeur personnalisé ", ["number"]],
-  "aa431929beaf0140": "Ajouter un éditeur",
   "87a1d7c304b1dc7c": "Éditeurs personnalisés",
-  "15fc58319021061a": "ouvrir dans menu app commande ajouter éditeur type de fichier extension markdown"
+  "15fc58319021061a": "ouvrir dans menu app commande ajouter éditeur type de fichier extension markdown",
+  "7868e3773cbd17c0": "Apps et commandes à ajouter au menu Ouvrir dans. Le chemin à ouvrir est ajouté à la fin de la commande. Un éditeur avec des extensions de fichier ouvre ces fichiers, y compris les liens dans le chat, et n’est proposé que pour eux.",
+  "f95dc9844b0f36fa": "Choisir une app…",
+  "ce9baabdc0a2310e": "Ajouter une commande"
 }

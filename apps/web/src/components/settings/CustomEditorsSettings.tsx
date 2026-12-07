@@ -2,9 +2,10 @@ import { useState } from "react";
 import type { CustomEditor } from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 import { T, useGT } from "gt-react";
-import { AppWindowIcon, PlusIcon, XIcon } from "lucide-react";
+import { AppWindowIcon, FolderOpenIcon, PlusIcon, XIcon } from "lucide-react";
 
 import { randomUUID } from "~/lib/utils";
+import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -46,6 +47,21 @@ function parseFileExtensions(text: string): ReadonlyArray<string> {
   ];
 }
 
+/** The row for an app chosen in the file dialog: macOS opens a bundle with `open -a`. */
+function draftForApp(appPath: string): EditorDraft {
+  const fileName = appPath.slice(Math.max(appPath.lastIndexOf("/"), appPath.lastIndexOf("\\")) + 1);
+  // Single quotes keep a Windows path's backslashes; a path holding one is double-quoted instead.
+  const quoted = appPath.includes("'")
+    ? `"${appPath.replace(/(["\\$`])/g, "\\$1")}"`
+    : `'${appPath}'`;
+  return {
+    id: `custom:${randomUUID()}`,
+    name: fileName.replace(/\.(app|exe)$/i, ""),
+    command: /\.app$/i.test(appPath) ? `open -a ${quoted}` : quoted,
+    extensions: "",
+  };
+}
+
 type CustomEditorWithoutIcon = Omit<CustomEditor, "icon">;
 
 const withoutIcons = (
@@ -74,7 +90,14 @@ function CustomEditorIcon({ icon }: { icon: string | undefined }) {
 export function CustomEditorsSection() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const { scope } = useSettingsScope();
+  const { scope, environments } = useSettingsScope();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  // The file dialog browses this computer, so it is offered only for this computer's own server.
+  const pickApplication =
+    typeof window !== "undefined" &&
+    environments.every((environment) => environment.environmentId === primaryEnvironmentId)
+      ? window.desktopBridge?.pickApplication
+      : undefined;
   const saved = useScopedSettings((settings) => settings.customEditors);
   const updateSettings = useUpdateScopedSettings();
   // Environments disagree, so an edit must still write to all of them.
@@ -105,7 +128,7 @@ export function CustomEditorsSection() {
         serverScoped
         settingKeys={["customEditors"]}
         {...searchableSetting("custom-editors")}
-        description={gt`Apps and commands to add to the Open in menu. The path being opened is added to the end of the command. Files with a listed extension open in that editor.`}
+        description={gt`Apps and commands to add to the Open in menu. The path being opened is added to the end of the command. An editor with file extensions opens those files, links in chat included, and is offered for them only.`}
         resetAction={
           !mixed && drafts.length === 0 ? null : (
             <SettingResetButton
@@ -175,7 +198,23 @@ export function CustomEditorsSection() {
               </Button>
             </div>
           ))}
-          <div>
+          <div className="flex flex-wrap items-center gap-1">
+            {pickApplication ? (
+              <Button
+                variant="ghost-muted"
+                size="compact"
+                onClick={async () => {
+                  const appPath = await pickApplication().catch(() => null);
+                  if (appPath === null) return;
+                  const next = [...drafts, draftForApp(appPath)];
+                  setDrafts(next);
+                  save(next);
+                }}
+              >
+                <FolderOpenIcon />
+                <T>Choose app…</T>
+              </Button>
+            ) : null}
             <Button
               variant="ghost-muted"
               size="compact"
@@ -187,7 +226,7 @@ export function CustomEditorsSection() {
               }
             >
               <PlusIcon />
-              <T>Add editor</T>
+              <T>Add command</T>
             </Button>
           </div>
         </div>

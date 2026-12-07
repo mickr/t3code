@@ -23043,14 +23043,15 @@
   "b04d07a7e53f477b": "O modelo do OpenRouter que transcreve seu ditado.",
   "e7099a2abf7a2773": "tts texto para fala ler em voz alta voz reprodução Grok OpenRouter ElevenLabs",
   "26d330eeb3700e4d": "Editores",
-  "8bea9a0246a94f78": "Apps e comandos para adicionar ao menu Abrir em. O caminho a abrir é adicionado ao final do comando. Arquivos com uma extensão listada abrem nesse editor.",
   "3a99603eee7901c5": "Remover todos os editores personalizados",
   "ce7a3d492577eac6": "Remover todos",
   "f6769bc4152a684f": ["Editor personalizado ", ["number"]],
   "c1660e80fe748cb8": "Extensões de arquivo",
   "64efd00f45a811f0": "md, txt (opcional)",
   "7a29a35b3c044902": ["Remover o editor personalizado ", ["number"]],
-  "aa431929beaf0140": "Adicionar editor",
   "87a1d7c304b1dc7c": "Editores personalizados",
-  "15fc58319021061a": "abrir em menu app comando adicionar editor tipo de arquivo extensão markdown"
+  "15fc58319021061a": "abrir em menu app comando adicionar editor tipo de arquivo extensão markdown",
+  "7868e3773cbd17c0": "Apps e comandos para adicionar ao menu Abrir em. O caminho a abrir é adicionado ao final do comando. Um editor com extensões de arquivo abre esses arquivos, inclusive links no chat, e só é oferecido para eles.",
+  "f95dc9844b0f36fa": "Escolher app…",
+  "ce9baabdc0a2310e": "Adicionar comando"
 }

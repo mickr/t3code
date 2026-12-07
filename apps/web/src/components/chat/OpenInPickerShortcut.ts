@@ -1,5 +1,6 @@
 import {
   buildRemoteOpenUrl,
+  customEditorsFor,
   type EditorId,
   type EnvironmentId,
   isCustomEditorId,
@@ -59,7 +60,8 @@ export function useOpenFavoriteEditorShortcut({
   const openInEditorMutation = useAtomCommand(shellEnvironment.openInEditor, "open in editor");
   const remote = useRemoteOpenState(environmentId);
   const remoteCapableEditors = useRemoteCapableEditors();
-  const customEditors = useCustomEditors(environmentId);
+  // The shortcut opens a project folder, which a file type's own editor is never offered for.
+  const customEditors = customEditorsFor(useCustomEditors(environmentId), null);
   // Matches the picker: remote editors run on the viewing machine.
   const [preferredEditor] = usePreferredEditor(
     remote.mode === "local-exec"

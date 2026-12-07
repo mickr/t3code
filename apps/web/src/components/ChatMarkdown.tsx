@@ -23,6 +23,7 @@ import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   customEditorForPath,
+  customEditorsFor,
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@t3tools/contracts";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
@@ -778,7 +779,7 @@ function useChatMarkdownState(
     ).data ?? undefined;
   const customEditors = useCustomEditors(environmentId);
   const [preferredEditor] = usePreferredEditor(
-    withCustomEditorIds(availableEditors, customEditors),
+    withCustomEditorIds(availableEditors, customEditorsFor(customEditors, null)),
   );
   // Names the editor a click opens: the one claiming the file's type, else the preferred one.
   const editorMenuLabelFor = (filePath: string) =>
@@ -1121,6 +1122,9 @@ function useChatMarkdownState(
         }
         openInEditorMenuLabel={
           canOpenApp ? gt`Open app` : editorMenuLabelFor(fileLinkMeta.filePath)
+        }
+        opensInEditor={
+          !canOpenApp && customEditorForPath(customEditors, fileLinkMeta.filePath) !== undefined
         }
         onReveal={
           canUseShellActions && revealInFileManagerLabel !== undefined

@@ -22876,14 +22876,15 @@
   "b04d07a7e53f477b": "OpenRouter-modellen som transkriberar din diktering.",
   "e7099a2abf7a2773": "tts text till tal uppläsning läs upp röst uppspelning Grok OpenRouter ElevenLabs",
   "26d330eeb3700e4d": "Redigerare",
-  "8bea9a0246a94f78": "Appar och kommandon som läggs till i menyn Öppna i. Sökvägen som öppnas läggs till sist i kommandot. Filer med ett angivet filtillägg öppnas i den redigeraren.",
   "3a99603eee7901c5": "Ta bort alla egna redigerare",
   "ce7a3d492577eac6": "Ta bort alla",
   "f6769bc4152a684f": ["Egen redigerare ", ["number"]],
   "c1660e80fe748cb8": "Filtillägg",
   "64efd00f45a811f0": "md, txt (valfritt)",
   "7a29a35b3c044902": ["Ta bort egen redigerare ", ["number"]],
-  "aa431929beaf0140": "Lägg till redigerare",
   "87a1d7c304b1dc7c": "Egna redigerare",
-  "15fc58319021061a": "öppna i meny app kommando lägg till redigerare filtyp filtillägg markdown"
+  "15fc58319021061a": "öppna i meny app kommando lägg till redigerare filtyp filtillägg markdown",
+  "7868e3773cbd17c0": "Appar och kommandon som läggs till i menyn Öppna i. Sökvägen som öppnas läggs till sist i kommandot. En redigerare med filtillägg öppnar de filerna, även länkar i chatten, och erbjuds bara för dem.",
+  "f95dc9844b0f36fa": "Välj app…",
+  "ce9baabdc0a2310e": "Lägg till kommando"
 }

@@ -367,6 +367,35 @@ export const pickProjectFavicon = DesktopIpc.makeIpcMethod({
   }),
 });
 
+export const pickApplication = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PICK_APPLICATION_CHANNEL,
+  payload: Schema.Undefined,
+  result: Schema.NullOr(Schema.String),
+  handler: Effect.fn("desktop.ipc.window.pickApplication")(function* () {
+    const dialog = yield* ElectronDialog.ElectronDialog;
+    const electronWindow = yield* ElectronWindow.ElectronWindow;
+    const environment = yield* DesktopEnvironment.DesktopEnvironment;
+    const appSettings = yield* DesktopAppSettings.DesktopAppSettings;
+    // A picked app only means something to a backend on this machine.
+    if (!(yield* appSettings.get).localEnvironmentEnabled) {
+      return null;
+    }
+    const paths = yield* dialog.pickFiles({
+      owner: yield* electronWindow.focusedMainOrFirst,
+      defaultPath: environment.platform === "darwin" ? Option.some("/Applications") : Option.none(),
+      multiple: false,
+      // Linux programs carry no extension, so every file stays selectable there.
+      filters:
+        environment.platform === "darwin"
+          ? [{ name: m(msg("Applications")), extensions: ["app"] }]
+          : environment.platform === "win32"
+            ? [{ name: m(msg("Applications")), extensions: ["exe"] }]
+            : [],
+    });
+    return paths[0] ?? null;
+  }),
+});
+
 export const setTheme = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.SET_THEME_CHANNEL,
   payload: DesktopThemeSchema,

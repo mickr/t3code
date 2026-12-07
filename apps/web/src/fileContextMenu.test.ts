@@ -102,17 +102,18 @@ describe("useFileContextMenu", () => {
       environmentId: BASE_TARGET.environmentId,
       input: { cwd: "/workspace/project/src/index.ts", editor: "file-manager" },
     });
-    // A custom editor is offered beside the installed ones and opens on the server host.
-    expect(
+    // An editor added for Markdown is offered beside the installed ones for Markdown files only.
+    const editorsFor = (filePath: string) =>
       menu
-        .buildItems(BASE_TARGET)
+        .buildItems({ ...BASE_TARGET, filePath })
         .at(-1)
-        ?.children?.map((item) => item.label),
-    ).toEqual(["Cursor", "Notes"]);
-    await menu.activate("editor:custom:notes", BASE_TARGET);
+        ?.children?.map((item) => item.label);
+    expect(editorsFor("src/index.ts")).toEqual(["Cursor"]);
+    expect(editorsFor("docs/guide.md")).toEqual(["Cursor", "Notes"]);
+    await menu.activate("editor:custom:notes", { ...BASE_TARGET, filePath: "docs/guide.md" });
     expect(state.openInEditor).toHaveBeenLastCalledWith({
       environmentId: BASE_TARGET.environmentId,
-      input: { cwd: "/workspace/project/src/index.ts", editor: "custom:notes" },
+      input: { cwd: "/workspace/project/docs/guide.md", editor: "custom:notes" },
     });
   });
 });
