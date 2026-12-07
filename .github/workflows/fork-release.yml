@@ -1,7 +1,7 @@
 name: Fork Release
 
-# Builds the fork's macOS app from every push to main and publishes it as the latest
-# GitHub release, so any Mac installs it from https://github.com/mickr/t3code/releases/latest.
+# Builds the fork's macOS app on mars (self-hosted, label `mars`; the Apple Speech helper needs
+# Xcode 26 or later) from every push to main and publishes it as the latest GitHub release, so any Mac installs it from https://github.com/mickr/t3code/releases/latest.
 # The `-fork.` version makes it "T3 Code" with its own app id and data directory, beside the
 # stock app. It is unsigned: a downloaded copy needs
 # `xattr -dr com.apple.quarantine "/Applications/T3 Code.app"` before it opens.
@@ -23,22 +23,24 @@ concurrency:
 jobs:
   release:
     if: github.repository == 'mickr/t3code'
-    # The Apple Speech helper targets macOS 26 and needs Xcode 26.
-    runs-on: macos-26
+    runs-on: [self-hosted, mars]
     timeout-minutes: 60
     steps:
       # As in upstream's workflows: actions/checkout trips over the orphaned gitlinks in .repos.
+      # mars keeps the workspace between runs, so reuse the repository and keep node_modules.
       - name: Checkout
         shell: bash
         env:
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail
-          git init .
+          git init -q .
+          git remote remove origin 2>/dev/null || true
           git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
-          git checkout --detach FETCH_HEAD
+          git checkout --force --detach FETCH_HEAD
+          git clean -ffdxq -e node_modules
 
       - name: Setup Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
