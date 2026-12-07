@@ -17,8 +17,6 @@ outputs:
     value: ${{ steps.detect.outputs.test_server }}
   rust:
     value: ${{ steps.detect.outputs.rust }}
-  release_smoke:
-    value: ${{ steps.detect.outputs.release_smoke }}
   mobile_native:
     value: ${{ steps.detect.outputs.mobile_native }}
 runs:
@@ -53,8 +51,8 @@ runs:
           base=$BEFORE_SHA
           git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$base" \
             || fail_open "Could not fetch ${base}."
-          # main keeps a full run as the backstop for anything the gate misses.
-          mode=(--full)
+          # Fork: main runs only what the push can affect, as a pull request does.
+          mode=()
         fi
 
         # --no-renames lists a rename as its old and new path: renaming a file out
