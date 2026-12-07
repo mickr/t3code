@@ -3,9 +3,10 @@ import {
   buildRemoteOpenUrl,
   EDITORS,
   type ContextMenuItem,
-  type EditorId,
   type EnvironmentId,
   type ContextMenuSource,
+  isCustomEditorId,
+  type OpenInEditorId,
 } from "@t3tools/contracts";
 
 import { contextMenuSourceOf } from "./contextMenuSource";
@@ -36,7 +37,7 @@ export type FileContextMenuAction =
   | "open"
   /** Submenu parent; never the activated id. */
   | "open-with"
-  | `editor:${EditorId}`;
+  | `editor:${OpenInEditorId}`;
 
 export interface FileContextMenuTarget {
   readonly environmentId: EnvironmentId | null;
@@ -62,18 +63,22 @@ function resolveFileContextMenuAbsolutePath(target: FileContextMenuTarget): stri
   return joinDiffFilePath(target.workspaceRoot, workspaceFilePath);
 }
 
-const EDITOR_LABEL_BY_ID = new Map(EDITORS.map((editor) => [editor.id, editor.label]));
+const EDITOR_LABEL_BY_ID = new Map<string, string>(
+  EDITORS.map((editor) => [editor.id, editor.label]),
+);
 
 export interface FileContextMenuCapabilities {
   readonly revealLabel: string | undefined;
   readonly canOpenDefault: boolean;
-  readonly editorIds: ReadonlyArray<EditorId>;
+  readonly editorIds: ReadonlyArray<OpenInEditorId>;
 }
 
 function buildFileContextMenuItems(input: {
   readonly hasAbsolutePath: boolean;
   readonly capabilities: FileContextMenuCapabilities;
-  readonly editorIcons: ReadonlyMap<EditorId, string>;
+  /** Data URLs by editor id: rasterized logos, and the app icons of custom editors. */
+  readonly editorIcons: ReadonlyMap<string, string>;
+  readonly editorLabel: (editor: OpenInEditorId) => string;
   readonly resolve: MessageResolver;
 }): readonly ContextMenuItem<FileContextMenuAction>[] {
   if (!input.hasAbsolutePath) return [];
@@ -101,7 +106,7 @@ function buildFileContextMenuItems(input: {
         const iconImage = input.editorIcons.get(editorId);
         return {
           id: `editor:${editorId}` as FileContextMenuAction,
-          label: EDITOR_LABEL_BY_ID.get(editorId) ?? editorId,
+          label: input.editorLabel(editorId),
           ...(iconImage === undefined ? {} : { iconImage }),
         };
       }),
@@ -123,11 +128,17 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
   const isLocalExec = mode === "local-exec" && canOperateHost;
   const remoteHost = remoteOpen.state.mode === "remote-links" ? remoteOpen.state.host : null;
 
-  const availableEditors = isLocalExec
+  const builtInEditors = isLocalExec
     ? (serverConfig?.availableEditors ?? [])
     : mode === "remote-links"
       ? remoteCapableEditors
       : [];
+  // Custom editors are commands on the server's machine, so only a local viewer gets them.
+  const customEditors = isLocalExec ? (serverConfig?.settings.customEditors ?? []) : [];
+  const availableEditors: ReadonlyArray<OpenInEditorId> = [
+    ...builtInEditors,
+    ...customEditors.map((editor) => editor.id),
+  ];
   const capabilities: FileContextMenuCapabilities = {
     // WSL can reveal in Windows Explorer despite reporting Linux; use server wording.
     revealLabel:
@@ -141,10 +152,18 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     canOpenDefault: isLocalExec && availableEditors.includes("file-manager"),
     editorIds: availableEditors,
   };
-  const editorIcons = useEditorMenuIcons(availableEditors);
+  const editorIcons = new Map<string, string>(useEditorMenuIcons(builtInEditors));
+  for (const editor of customEditors) {
+    // Only an embedded image: a setting must not make the menu fetch a URL.
+    if (editor.icon?.startsWith("data:image/")) editorIcons.set(editor.id, editor.icon);
+  }
 
-  const editorFailureTitle = (editor: EditorId) =>
-    resolve(msg`Could not open in ${{ editor: EDITOR_LABEL_BY_ID.get(editor) ?? editor }}`);
+  const editorLabel = (editor: OpenInEditorId) =>
+    EDITOR_LABEL_BY_ID.get(editor) ??
+    customEditors.find((candidate) => candidate.id === editor)?.name ??
+    editor;
+  const editorFailureTitle = (editor: OpenInEditorId) =>
+    resolve(msg`Could not open in ${{ editor: editorLabel(editor) }}`);
 
   const activate = async (
     action: FileContextMenuAction,
@@ -157,12 +176,12 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     const editor =
       action === "open" || reveal
         ? ("file-manager" as const)
-        : (action.slice("editor:".length) as EditorId);
+        : (action.slice("editor:".length) as OpenInEditorId);
     if (action === "open" && !capabilities.canOpenDefault) return;
     if (reveal && capabilities.revealLabel === undefined) return;
     if (action !== "open" && !reveal && !capabilities.editorIds.includes(editor)) return;
 
-    if (remoteHost !== null) {
+    if (remoteHost !== null && !isCustomEditorId(editor)) {
       const url = buildRemoteOpenUrl({
         editor,
         ...remoteHost,
@@ -205,6 +224,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
       hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
       capabilities,
       editorIcons,
+      editorLabel,
       resolve,
     });
     if (items.length === 0 || api === undefined) return;
@@ -219,6 +239,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
         hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
         capabilities,
         editorIcons,
+        editorLabel,
         resolve,
       }),
     capabilities,
