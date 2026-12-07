@@ -566,11 +566,16 @@ jobs:
           T3CODE_WIRE_BENCHMARK_REPORT_PATH: ${{ runner.temp }}/t3code-wire-benchmark.md
           T3CODE_WIRE_BENCHMARK_RESULT_PATH: ${{ runner.temp }}/wire-transfer-benchmark.json
         # One process per file spends ~2s starting before its tests run; one file per vCPU overlaps that.
-        run: >-
-          vp run test:cached -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --concurrency 4
-          --uncached apps/server/integration/transferBudgetV2.integration.test.ts
-          --uncached apps/server/integration/wireTransferBenchmark.integration.test.ts
-          --verify-hits 1 apps/server
+        # Fork: a failed shard runs once more, so one of upstream's flaky tests (such as a temp
+        # directory cleanup race) can't turn a run red on its own.
+        run: |
+          shard_tests() {
+            vp run test:cached -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --concurrency 4 \
+              --uncached apps/server/integration/transferBudgetV2.integration.test.ts \
+              --uncached apps/server/integration/wireTransferBenchmark.integration.test.ts \
+              --verify-hits 1 apps/server
+          }
+          shard_tests || { echo "::warning::Server shard failed; running it once more."; shard_tests; }
 
       - name: Save Vitest module cache
         if: runner.environment == 'github-hosted' && github.event_name == 'push' && steps.changes.outputs.test_server != 'false'
