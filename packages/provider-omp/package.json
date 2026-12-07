@@ -18,10 +18,6 @@
     "./server/elicitation": {
       "types": "./src/server/elicitation.ts",
       "import": "./src/server/elicitation.ts"
-    },
-    "./testing": {
-      "types": "./src/testing.ts",
-      "import": "./src/testing.ts"
     }
   },
   "scripts": {

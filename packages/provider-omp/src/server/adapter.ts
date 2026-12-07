@@ -31,7 +31,7 @@ import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { OmpSettings } from "../settings.ts";
 import { extractOmpElicitationForm } from "./elicitation.ts";
 
-export const OMP_PROVIDER = ProviderDriverKind.make("omp");
+const OMP_PROVIDER = ProviderDriverKind.make("omp");
 const DEFAULT_OMP_SETTINGS = Schema.decodeSync(OmpSettings)({});
 
 /**
@@ -63,7 +63,7 @@ const OmpProviderCapabilitiesV2 = {
 type OmpAcpRuntimeInput = Omit<AcpAdapterV2RuntimeInput, "runtimePolicy" | "processEnvironment">;
 
 /** Starts `omp acp`. OMP authenticates from the credentials under `~/.omp`. */
-export const makeOmpAcpRuntime = Effect.fn("OmpAdapterV2.makeOmpAcpRuntime")(function* (
+const makeOmpAcpRuntime = Effect.fn("OmpAdapterV2.makeOmpAcpRuntime")(function* (
   input: OmpAcpRuntimeInput & {
     readonly settings: Pick<OmpSettings, "binaryPath">;
     readonly environment: NodeJS.ProcessEnv;
@@ -98,9 +98,7 @@ export interface OmpAdapterV2Options {
   readonly makeRuntime?: Parameters<typeof makeAcpAdapterV2>[0]["flavor"]["makeRuntime"];
 }
 
-export const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (
-  options: OmpAdapterV2Options,
-) {
+const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (options: OmpAdapterV2Options) {
   return yield* makeAcpAdapterV2({
     instanceId: options.instanceId,
     flavor: {

@@ -36,7 +36,7 @@ const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({ optionDe
 const VERSION_PROBE_TIMEOUT_MS = 10_000;
 
 /** OMP's `thinking` session option (category `thought_level`). */
-export const OMP_THINKING_OPTION_ID = "thinking";
+const OMP_THINKING_OPTION_ID = "thinking";
 
 /**
  * Leaves OMP on the model it is configured to start with: the shared ACP adapter
@@ -103,7 +103,7 @@ function ompThinkingDescriptor(model: OmpListedModel): ProviderOptionDescriptor 
  * under `~/.omp`, keyed by the selector its ACP `model` option takes. Undefined
  * when the output is not that list; an empty list means no provider is signed in.
  */
-export function ompModelsFromList(stdout: string): ReadonlyArray<ServerProviderModel> | undefined {
+function ompModelsFromList(stdout: string): ReadonlyArray<ServerProviderModel> | undefined {
   const list = Option.getOrUndefined(decodeOmpModelList(stdout.trim()));
   if (list === undefined) return undefined;
   return list.models.flatMap((model) => {
