@@ -23,9 +23,6 @@ jobs:
   changes:
     name: Changes
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 5
     outputs:
       typecheck: ${{ steps.detect.outputs.typecheck }}
@@ -69,9 +66,6 @@ jobs:
       id-token: write
     name: Lint
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -134,9 +128,6 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -301,9 +292,6 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -426,9 +414,6 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test_web != 'false' }}
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -491,9 +476,6 @@ jobs:
       id-token: write
     name: Test Server ${{ matrix.shard }}
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     # Shards take 2-5 minutes. When the shared task cache throttles reads, each
     # failed fetch stalls vp for 15-90s, which pushed shards past 10 minutes.
     timeout-minutes: 20
@@ -655,9 +637,6 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -729,9 +708,6 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.release_smoke != 'false' }}
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -772,9 +748,6 @@ jobs:
         release_smoke,
       ]
     runs-on: [self-hosted, Linux, X64, artemis]
-    container:
-      image: ghcr.io/catthehacker/ubuntu:act-24.04
-      options: --cpus 4 --memory 12g --shm-size 2g
     timeout-minutes: 5
     steps:
       - name: Require every job to pass
