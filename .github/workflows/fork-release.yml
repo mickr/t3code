@@ -28,15 +28,16 @@ jobs:
     timeout-minutes: 60
     steps:
       # As in upstream's workflows: actions/checkout trips over the orphaned gitlinks in .repos.
-      # mars keeps the workspace between runs, so reuse the repository and keep node_modules.
+      # mars keeps the workspace between runs: start git afresh (reusing a shallow repository
+      # loses objects) but keep node_modules.
       - name: Checkout
         shell: bash
         env:
           GIT_TERMINAL_PROMPT: "0"
         run: |
           set -euo pipefail
+          rm -rf .git
           git init -q .
-          git remote remove origin 2>/dev/null || true
           git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git sparse-checkout set --no-cone '/*' '!/.repos/'
