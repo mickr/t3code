@@ -1,7 +1,7 @@
 name: CI
 
-# Fork: Linux jobs run in Linux VMs on mars (self-hosted, label `mars-linux`), macOS jobs on mars
-# itself. Self-hosted runners keep their own storage, so caches are only restored, never saved.
+# Fork: jobs run on self-hosted runners on artemis, whose uploads to GitHub's cache crawl and
+# whose runners keep their own storage, so caches are only restored there, never saved.
 
 on:
   pull_request:
@@ -25,7 +25,7 @@ jobs:
   # open: if the diff cannot be resolved, everything runs.
   changes:
     name: Changes
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     timeout-minutes: 5
     outputs:
       typecheck: ${{ steps.detect.outputs.typecheck }}
@@ -68,7 +68,7 @@ jobs:
       contents: read
       id-token: write
     name: Lint
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -130,7 +130,7 @@ jobs:
     name: Build and Typecheck
     needs: changes
     if: ${{ !cancelled() && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -294,7 +294,7 @@ jobs:
     name: Test
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -415,8 +415,8 @@ jobs:
       id-token: write
     name: Test Web ${{ matrix.shard }}
     needs: changes
-    # Fork: on mars itself, which also builds releases: never run code from another
-    # repository's pull request on it.
+    # Fork: browser tests time out on artemis's cores, so they run on mars, which also builds
+    # releases: never run code from another repository's pull request on it.
     if: >-
       ${{ !cancelled() && needs.changes.outputs.test_web != 'false' &&
       (github.event_name != 'pull_request' ||
@@ -484,7 +484,7 @@ jobs:
       contents: read
       id-token: write
     name: Test Server ${{ matrix.shard }}
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     # Shards take 2-5 minutes. When the shared task cache throttles reads, each
     # failed fetch stalls vp for 15-90s, which pushed shards past 10 minutes.
     timeout-minutes: 20
@@ -645,7 +645,7 @@ jobs:
     name: Rust
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -716,7 +716,7 @@ jobs:
     name: Release Smoke
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.release_smoke != 'false' }}
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -756,7 +756,7 @@ jobs:
         mobile_native_static_analysis,
         release_smoke,
       ]
-    runs-on: [self-hosted, Linux, mars-linux]
+    runs-on: [self-hosted, Linux, X64, artemis]
     timeout-minutes: 5
     steps:
       - name: Require every job to pass
