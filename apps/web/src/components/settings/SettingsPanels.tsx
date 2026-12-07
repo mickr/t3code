@@ -73,6 +73,7 @@ import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
+import { CustomEditorsSection } from "./CustomEditorsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
@@ -1246,6 +1247,7 @@ export function GeneralSettingsPanel() {
           }
         />
       </SettingsSection>
+      <CustomEditorsSection />
     </SettingsPageContainer>
   );
 }

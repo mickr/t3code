@@ -16,6 +16,11 @@ vi.mock("@effect/atom-react", () => ({
     shellRevealInFileManager: true,
     shellRevealInFileManagerKind: "xdg-open",
     environment: { platform: { os: "linux" } },
+    settings: {
+      customEditors: [
+        { id: "custom:notes", name: "Notes", command: "open -a Notes", fileExtensions: ["md"] },
+      ],
+    },
   }),
 }));
 vi.mock("gt-react", async (importOriginal) => {
@@ -96,6 +101,18 @@ describe("useFileContextMenu", () => {
     expect(state.openInEditor).toHaveBeenCalledWith({
       environmentId: BASE_TARGET.environmentId,
       input: { cwd: "/workspace/project/src/index.ts", editor: "file-manager" },
+    });
+    // A custom editor is offered beside the installed ones and opens on the server host.
+    expect(
+      menu
+        .buildItems(BASE_TARGET)
+        .at(-1)
+        ?.children?.map((item) => item.label),
+    ).toEqual(["Cursor", "Notes"]);
+    await menu.activate("editor:custom:notes", BASE_TARGET);
+    expect(state.openInEditor).toHaveBeenLastCalledWith({
+      environmentId: BASE_TARGET.environmentId,
+      input: { cwd: "/workspace/project/src/index.ts", editor: "custom:notes" },
     });
   });
 });

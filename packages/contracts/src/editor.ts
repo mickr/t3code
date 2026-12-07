@@ -152,13 +152,48 @@ export const EDITORS = [
 export const EditorId = Schema.Literals(EDITORS.map((e) => e.id));
 export type EditorId = typeof EditorId.Type;
 
+/** An editor the user added in settings, named apart from the built-in ids. */
+export const CustomEditorId = Schema.TemplateLiteral(["custom:", Schema.String]);
+export type CustomEditorId = typeof CustomEditorId.Type;
+
+export const CustomEditor = Schema.Struct({
+  id: CustomEditorId,
+  name: TrimmedNonEmptyString,
+  /** A command line run on the server's machine, with the path to open added as its last argument. */
+  command: TrimmedNonEmptyString,
+  /** Lowercase, without the dot. Files with one of these open here instead of the preferred editor. */
+  fileExtensions: Schema.Array(TrimmedNonEmptyString),
+  /** The app's icon as a data URL. The server fills it in when the command names an app it can find. */
+  icon: Schema.optional(Schema.String),
+});
+export type CustomEditor = typeof CustomEditor.Type;
+
+export const OpenInEditorId = Schema.Union([EditorId, CustomEditorId]);
+export type OpenInEditorId = typeof OpenInEditorId.Type;
+
+export const isCustomEditorId = (id: string): id is CustomEditorId => id.startsWith("custom:");
+
+/** The custom editor that claims a file's extension, if any. A `:line[:column]` suffix is ignored. */
+export const customEditorForPath = (
+  customEditors: ReadonlyArray<CustomEditor>,
+  filePath: string,
+): CustomEditor | undefined => {
+  if (customEditors.length === 0) return undefined;
+  const path = filePath.replace(/:\d+(?::\d+)?$/, "");
+  const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0) return undefined;
+  const extension = name.slice(dot + 1).toLowerCase();
+  return customEditors.find((editor) => editor.fileExtensions.includes(extension));
+};
+
 export const FileManagerRevealKind = Schema.Literals(["finder", "file-explorer", "files"]);
 export type FileManagerRevealKind = typeof FileManagerRevealKind.Type;
 
 export const LaunchEditorInput = Schema.Struct({
   /** Untrimmed: file names may start or end with spaces. */
   cwd: Schema.NonEmptyString,
-  editor: EditorId,
+  editor: OpenInEditorId,
   /** When present, cwd is an exact path; {} opens it without a position. Omit for diagnostic suffix parsing. */
   position: Schema.optional(
     Schema.Struct({
@@ -277,7 +312,7 @@ export class ExternalLauncherUnknownEditorError extends Schema.TaggedError<Exter
 export class ExternalLauncherUnsupportedEditorError extends Schema.TaggedError<ExternalLauncherUnsupportedEditorError>()(
   "ExternalLauncherUnsupportedEditorError",
   {
-    editor: EditorId,
+    editor: OpenInEditorId,
   },
 ) {
   override get message(): string {
@@ -288,7 +323,7 @@ export class ExternalLauncherUnsupportedEditorError extends Schema.TaggedError<E
 export class ExternalLauncherCommandNotFoundError extends Schema.TaggedError<ExternalLauncherCommandNotFoundError>()(
   "ExternalLauncherCommandNotFoundError",
   {
-    editor: EditorId,
+    editor: OpenInEditorId,
     command: Schema.String,
   },
 ) {
@@ -300,7 +335,7 @@ export class ExternalLauncherCommandNotFoundError extends Schema.TaggedError<Ext
 export class ExternalLauncherUnsupportedTargetError extends Schema.TaggedError<ExternalLauncherUnsupportedTargetError>()(
   "ExternalLauncherUnsupportedTargetError",
   {
-    editor: EditorId,
+    editor: OpenInEditorId,
   },
 ) {
   override get message(): string {
@@ -311,7 +346,7 @@ export class ExternalLauncherUnsupportedTargetError extends Schema.TaggedError<E
 export class ExternalLauncherRevealTargetMissingError extends Schema.TaggedError<ExternalLauncherRevealTargetMissingError>()(
   "ExternalLauncherRevealTargetMissingError",
   {
-    editor: EditorId,
+    editor: OpenInEditorId,
     target: Schema.String,
   },
 ) {
@@ -342,7 +377,7 @@ export class ExternalLauncherEditorSpawnError extends Schema.TaggedError<Externa
   "ExternalLauncherEditorSpawnError",
   {
     ...ExternalLauncherSpawnFields,
-    editor: EditorId,
+    editor: OpenInEditorId,
     target: Schema.String,
   },
 ) {

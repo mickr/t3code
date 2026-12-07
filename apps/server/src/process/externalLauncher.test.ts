@@ -185,6 +185,15 @@ it.effect.skipIf(windowsHost)("opens home-relative targets using the server home
         cwd: "~/notes/todo.md:3",
         projectRoot: "~/notes",
       });
+      // A custom editor runs the user's command line with the path as its last argument.
+      yield* launcher.launchEditor({ editor: "custom:notes", cwd: "~/notes/todo.md" }, [
+        {
+          id: "custom:notes",
+          name: "Notes",
+          command: 'open -a "My Notes"',
+          fileExtensions: ["md"],
+        },
+      ]);
     }).pipe(
       Effect.provide(
         layerTest({
@@ -203,6 +212,7 @@ it.effect.skipIf(windowsHost)("opens home-relative targets using the server home
         ["/tmp/a:12"],
         ["--goto", "/Users/server/notes/todo.md:3"],
         ["/Users/server/notes", "--line", "3", "/Users/server/notes/todo.md"],
+        ["-a", "My Notes", "/Users/server/notes/todo.md"],
       ],
     );
   }).pipe(Effect.provide(NodeServices.layer)),

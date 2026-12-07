@@ -23105,5 +23105,16 @@
   "b04d07a7e53f477b": "Das OpenRouter-Modell, das dein Diktat transkribiert.",
   "e7099a2abf7a2773": "tts text to speech sprachausgabe vorlesen sprechen stimme wiedergabe Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
-  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung."
+  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
+  "26d330eeb3700e4d": "Editoren",
+  "8bea9a0246a94f78": "Apps und Befehle, die im Menü „Öffnen in“ erscheinen. Der zu öffnende Pfad wird an das Ende des Befehls angehängt. Dateien mit einer aufgeführten Endung werden in diesem Editor geöffnet.",
+  "3a99603eee7901c5": "Alle eigenen Editoren entfernen",
+  "ce7a3d492577eac6": "Alle entfernen",
+  "f6769bc4152a684f": ["Eigener Editor ", ["number"]],
+  "c1660e80fe748cb8": "Dateiendungen",
+  "64efd00f45a811f0": "md, txt (optional)",
+  "7a29a35b3c044902": ["Eigenen Editor ", ["number"], " entfernen"],
+  "aa431929beaf0140": "Editor hinzufügen",
+  "87a1d7c304b1dc7c": "Eigene Editoren",
+  "15fc58319021061a": "öffnen in menü app befehl editor hinzufügen dateityp endung markdown"
 }

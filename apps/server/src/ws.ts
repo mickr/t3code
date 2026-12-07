@@ -3671,7 +3671,14 @@ export const layerWsRpc = (
                   Effect.provide(deviceHostContext),
                 )
               : undefined;
-            const nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
+            const customEditors = patch.customEditors
+              ? yield* externalLauncher.withCustomEditorIcons(patch.customEditors)
+              : undefined;
+            const nextPatch = {
+              ...patch,
+              ...(deviceHosts ? { deviceHosts } : {}),
+              ...(customEditors ? { customEditors } : {}),
+            };
             const settings = yield* providerInstanceMutation === undefined
               ? serverSettings.updateSettings(nextPatch)
               : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
@@ -4012,7 +4019,13 @@ export const layerWsRpc = (
                 }),
             ),
           ),
-        [WS_METHODS.shellOpenInEditor]: (input) => externalLauncher.launchEditor(input),
+        [WS_METHODS.shellOpenInEditor]: (input) =>
+          serverSettings.getSettings.pipe(
+            Effect.map((settings) => settings.customEditors),
+            // Unreadable settings leave the built-in editors working.
+            Effect.orElseSucceed((): ContractServerSettings["customEditors"] => []),
+            Effect.flatMap((customEditors) => externalLauncher.launchEditor(input, customEditors)),
+          ),
         [WS_METHODS.filesystemGetMetadata]: (input) => workspaceFileSystem.getMetadata(input),
         [WS_METHODS.filesystemBrowse]: (input) =>
           workspaceEntries.browse(input).pipe(

@@ -521,6 +521,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
+    id: "custom-editors",
+    title: msg("Custom editors"),
+    to: "/settings/general",
+    searchTerms: [msg("open in menu app command add editor file type extension markdown")],
+    environmentOnly: true,
+    scope: "environment-defaults",
+  },
+  {
     id: "snooze-options",
     title: msg("Snooze options"),
     to: "/settings/threads",

@@ -1,9 +1,13 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
+  type CustomEditor,
+  customEditorForPath,
   EDITORS,
-  EditorId,
+  type EditorId,
   EnvironmentAuthorizationError,
   EnvironmentId,
+  OpenInEditorId,
 } from "@t3tools/contracts";
 import {
   mapAtomCommandResult,
@@ -19,6 +23,7 @@ import { msg } from "gt-react";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
 import { m } from "./i18n/messages";
 import { shellEnvironment } from "./state/shell";
+import { serverEnvironment } from "./state/server";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
 
@@ -42,7 +47,7 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   {
     environmentId: EnvironmentId,
     targetPath: Schema.String,
-    availableEditorIds: Schema.Array(EditorId),
+    availableEditorIds: Schema.Array(OpenInEditorId),
   },
 ) {
   override get message(): string {
@@ -52,37 +57,61 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   }
 }
 
-export function usePreferredEditor(availableEditors: ReadonlyArray<EditorId>) {
-  const [lastEditor, setLastEditor] = useLocalStorage(LAST_EDITOR_KEY, null, EditorId);
+const NO_CUSTOM_EDITORS: ReadonlyArray<CustomEditor> = [];
 
-  const effectiveEditor =
+/** The editors this environment's settings add to the Open in menu. */
+export function useCustomEditors(environmentId: EnvironmentId | null): ReadonlyArray<CustomEditor> {
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  return config?.settings.customEditors ?? NO_CUSTOM_EDITORS;
+}
+
+/** Built-in editors the server found, then the custom ones, which are always offered. */
+export function withCustomEditorIds(
+  availableEditors: ReadonlyArray<EditorId>,
+  customEditors: ReadonlyArray<CustomEditor>,
+): ReadonlyArray<OpenInEditorId> {
+  return customEditors.length === 0
+    ? availableEditors
+    : [...availableEditors, ...customEditors.map((editor) => editor.id)];
+}
+
+// A custom editor is never the fallback: one added for a file type would otherwise open folders.
+const firstBuiltInEditor = (available: ReadonlyArray<OpenInEditorId>): EditorId | null =>
+  EDITORS.find((editor) => available.includes(editor.id))?.id ?? null;
+
+export function usePreferredEditor(availableEditors: ReadonlyArray<OpenInEditorId>) {
+  const [lastEditor, setLastEditor] = useLocalStorage(LAST_EDITOR_KEY, null, OpenInEditorId);
+
+  const effectiveEditor: OpenInEditorId | null =
     lastEditor && availableEditors.includes(lastEditor)
       ? lastEditor
-      : (EDITORS.find((editor) => availableEditors.includes(editor.id))?.id ?? null);
+      : firstBuiltInEditor(availableEditors);
 
   return [effectiveEditor, setLastEditor] as const;
 }
 
-function resolveAndPersistPreferredEditor(availableEditors: readonly EditorId[]): EditorId | null {
-  const availableEditorIds = new Set(availableEditors);
-  let stored: EditorId | null = null;
+function resolveAndPersistPreferredEditor(
+  availableEditors: ReadonlyArray<OpenInEditorId>,
+): OpenInEditorId | null {
+  let stored: OpenInEditorId | null = null;
   try {
-    stored = getLocalStorageItem(LAST_EDITOR_KEY, EditorId);
+    stored = getLocalStorageItem(LAST_EDITOR_KEY, OpenInEditorId);
   } catch (error) {
     console.warn("Could not read the preferred editor.", error);
   }
-  if (stored && availableEditorIds.has(stored)) return stored;
-  const editor = EDITORS.find((editor) => availableEditorIds.has(editor.id))?.id ?? null;
+  if (stored && availableEditors.includes(stored)) return stored;
+  const editor = firstBuiltInEditor(availableEditors);
   if (editor) {
     try {
-      setLocalStorageItem(LAST_EDITOR_KEY, editor, EditorId);
+      setLocalStorageItem(LAST_EDITOR_KEY, editor, OpenInEditorId);
     } catch (error) {
       console.warn("Could not save the preferred editor.", error);
     }
   }
-  return editor ?? null;
+  return editor;
 }
 
+/** Opens a path in the custom editor that claims its file type, else in the preferred editor. */
 export function useOpenInPreferredEditor(
   environmentId: EnvironmentId | null,
   availableEditors: readonly EditorId[],
@@ -91,13 +120,14 @@ export function useOpenInPreferredEditor(
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
     reportFailure: false,
   });
+  const customEditors = useCustomEditors(environmentId);
   type OpenInEditorError = AtomCommandFailure<Awaited<ReturnType<typeof openInEditor>>>;
 
   return async (
     targetPath: string,
   ): Promise<
     AtomCommandResult<
-      EditorId,
+      OpenInEditorId,
       | OpenInEditorError
       | PreferredEditorEnvironmentRequiredError
       | PreferredEditorUnavailableError
@@ -123,24 +153,27 @@ export function useOpenInPreferredEditor(
         ),
       );
     }
-    const editor = resolveAndPersistPreferredEditor(availableEditors);
+    const uri = /^file:\/\//iu.test(targetPath) ? parseFileUrlHref(targetPath) : null;
+    const cwd = uri ? safeDecodeURIComponent(uri.path) : targetPath;
+    const allEditors = withCustomEditorIds(availableEditors, customEditors);
+    const editor =
+      customEditorForPath(customEditors, cwd)?.id ?? resolveAndPersistPreferredEditor(allEditors);
     if (!editor) {
       return AsyncResult.failure(
         Cause.fail(
           new PreferredEditorUnavailableError({
             environmentId,
             targetPath,
-            availableEditorIds: availableEditors,
+            availableEditorIds: allEditors,
           }),
         ),
       );
     }
-    const uri = /^file:\/\//iu.test(targetPath) ? parseFileUrlHref(targetPath) : null;
     const { line, column } = uri ? splitFilePathPosition("", uri.hash) : {};
     const result = await openInEditor({
       environmentId,
       input: {
-        cwd: uri ? safeDecodeURIComponent(uri.path) : targetPath,
+        cwd,
         ...(uri ? { position: { line, column } } : {}),
         editor,
         ...(projectRoot ? { projectRoot } : {}),

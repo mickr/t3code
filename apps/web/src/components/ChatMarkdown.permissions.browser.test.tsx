@@ -154,6 +154,7 @@ const serverConfig = {
   shellRevealInFileManager: true,
   shellRevealInFileManagerKind: "xdg-open",
   environment: { platform: { os: "linux" }, capabilities: {} },
+  settings: { customEditors: [] },
 };
 
 function setup() {
