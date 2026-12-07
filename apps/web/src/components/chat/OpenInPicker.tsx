@@ -4,6 +4,7 @@ import {
   buildRemoteOpenUrl,
   type CustomEditor,
   customEditorForPath,
+  customEditorsFor,
   type EditorId,
   type EnvironmentId,
   isCustomEditorId,
@@ -145,7 +146,11 @@ export const OpenInPicker = memo(function OpenInPicker({
   const remoteCapableEditors = useRemoteCapableEditors();
   const [remoteHintSeen, markRemoteHintSeen] = useRemoteOpenHint();
   const environmentLabel = useEnvironment(environmentId)?.label ?? null;
-  const customEditors = useCustomEditors(environmentId);
+  // An editor added for a file type is offered for those files only, never for a folder.
+  const customEditors = customEditorsFor(
+    useCustomEditors(environmentId),
+    openInCwdIsFile ? openInCwd : null,
+  );
   // Remote editors run on the viewing machine; only desktop can probe that PATH. Custom
   // editors are commands on the server's machine, so they are offered only when it is this one.
   const effectiveEditors =
