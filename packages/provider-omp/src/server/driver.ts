@@ -1,7 +1,13 @@
-import { ProviderDriverKind, TextGenerationError } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  type ServerProviderSlashCommand,
+  TextGenerationError,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -24,7 +30,11 @@ import {
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { OmpSettings } from "../settings.ts";
 import { OmpAdapterV2Driver, type OmpAdapterV2DriverEnv } from "./adapter.ts";
-import { buildInitialOmpProviderSnapshot, checkOmpProviderStatus } from "./status.ts";
+import {
+  buildInitialOmpProviderSnapshot,
+  checkOmpProviderStatus,
+  ompSlashCommands,
+} from "./status.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("omp");
 const decodeOmpSettings = Schema.decodeSync(OmpSettings);
@@ -96,6 +106,19 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
       binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
     } satisfies OmpSettings;
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
+    // OMP lists its commands, skills, and extension commands only inside a session, and a status
+    // check must not open one, so the snapshot shows the list the latest session advertised.
+    const advertisedCommands = yield* SubscriptionRef.make<
+      ReadonlyArray<ServerProviderSlashCommand> | undefined
+    >(undefined);
+    const withAdvertisedCommands = <Provider extends { readonly slashCommands: unknown }>(
+      provider: Provider,
+    ) =>
+      SubscriptionRef.get(advertisedCommands).pipe(
+        Effect.map((slashCommands) =>
+          slashCommands === undefined ? provider : { ...provider, slashCommands },
+        ),
+      );
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<OmpSettings>>({
       resolveMaintenance: () => Effect.succeed(MAINTENANCE),
       getSettings: snapshotSettings.getSettings,
@@ -105,8 +128,18 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
         buildInitialOmpProviderSnapshot(settings.provider).pipe(Effect.map(stampIdentity)),
       checkProvider: checkOmpProviderStatus(effectiveConfig, processEnv).pipe(
         Effect.map(stampIdentity),
+        Effect.flatMap(withAdvertisedCommands),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       ),
+      enrichSnapshot: ({ getSnapshot, publishSnapshot }) =>
+        SubscriptionRef.changes(advertisedCommands).pipe(
+          Stream.runForEach(() =>
+            getSnapshot.pipe(
+              Effect.flatMap(withAdvertisedCommands),
+              Effect.flatMap(publishSnapshot),
+            ),
+          ),
+        ),
     }).pipe(
       Effect.mapError(
         (cause) =>
@@ -127,6 +160,8 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
       environment,
       enabled,
       config: effectiveConfig,
+      onAvailableCommandsUpdate: (commands) =>
+        SubscriptionRef.set(advertisedCommands, ompSlashCommands(commands)),
     }).pipe(
       Effect.mapError(
         (cause) =>

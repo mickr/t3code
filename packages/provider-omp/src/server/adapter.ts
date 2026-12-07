@@ -88,6 +88,11 @@ const makeOmpAcpRuntime = Effect.fn("OmpAdapterV2.makeOmpAcpRuntime")(function* 
   return yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(Effect.provide(context));
 });
 
+/** Receives the commands a session advertises: OMP's own, its skills, and its extensions'. */
+export type OmpAvailableCommandsListener = NonNullable<
+  Parameters<typeof makeAcpAdapterV2>[0]["flavor"]["onAvailableCommandsUpdate"]
+>;
+
 export interface OmpAdapterV2Options {
   readonly instanceId: Parameters<typeof makeAcpAdapterV2>[0]["instanceId"];
   readonly settings: OmpSettings;
@@ -96,6 +101,7 @@ export interface OmpAdapterV2Options {
   readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
   /** Replaces the `omp acp` launch (replay tests). */
   readonly makeRuntime?: Parameters<typeof makeAcpAdapterV2>[0]["flavor"]["makeRuntime"];
+  readonly onAvailableCommandsUpdate?: OmpAvailableCommandsListener;
 }
 
 const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (options: OmpAdapterV2Options) {
@@ -116,6 +122,9 @@ const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (options: OmpAd
       // OMP advertises `compact` among its session commands.
       compactViaAdvertisedCommand: true,
       extractElicitationForm: extractOmpElicitationForm,
+      ...(options.onAvailableCommandsUpdate === undefined
+        ? {}
+        : { onAvailableCommandsUpdate: options.onAvailableCommandsUpdate }),
     },
     selfInvocation: options.selfInvocation,
     ...(options.nativeLogging === undefined ? {} : { nativeLogging: options.nativeLogging }),
@@ -132,12 +141,16 @@ export type OmpAdapterV2DriverEnv =
   | ProviderEventLoggers.ProviderEventLoggers
   | ProviderHost.ProviderHost;
 
-export const OmpAdapterV2Driver: ProviderAdapterDriver<OmpSettings, OmpAdapterV2DriverEnv> = {
+export const OmpAdapterV2Driver = {
   driverKind: OMP_PROVIDER,
   configSchema: OmpSettings,
   defaultConfig: (): OmpSettings => DEFAULT_OMP_SETTINGS,
   create: Effect.fn("OmpAdapterV2Driver.create")(
-    function* (input: ProviderAdapterDriverCreateInput<OmpSettings>) {
+    function* (
+      input: ProviderAdapterDriverCreateInput<OmpSettings> & {
+        readonly onAvailableCommandsUpdate?: OmpAvailableCommandsListener;
+      },
+    ) {
       const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
       const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
       return yield* makeOmpAdapterV2({
@@ -148,6 +161,9 @@ export const OmpAdapterV2Driver: ProviderAdapterDriver<OmpSettings, OmpAdapterV2
           yield* HostProcess.Environment,
         ),
         selfInvocation: yield* resolveSelfInvocation(),
+        ...(input.onAvailableCommandsUpdate === undefined
+          ? {}
+          : { onAvailableCommandsUpdate: input.onAvailableCommandsUpdate }),
         nativeLogging: (threadId) =>
           makeNativeLogger({
             nativeEventLogger: providerEventLoggers.native,
@@ -169,4 +185,4 @@ export const OmpAdapterV2Driver: ProviderAdapterDriver<OmpSettings, OmpAdapterV2
         ),
       ),
   ),
-};
+} satisfies ProviderAdapterDriver<OmpSettings, OmpAdapterV2DriverEnv>;
