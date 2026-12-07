@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  type CustomEditor,
   EnvironmentAuthorizationError,
   EnvironmentId,
 } from "@t3tools/contracts";
@@ -12,9 +13,14 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   getPreference: vi.fn(),
   setPreference: vi.fn(),
+  customEditors: [] as ReadonlyArray<CustomEditor>,
 }));
 
 vi.mock("react", () => ({ useCallback: (callback: unknown) => callback }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: () => ({ settings: { customEditors: state.customEditors } }),
+}));
+vi.mock("./state/server", () => ({ serverEnvironment: { configValueAtom: () => null } }));
 vi.mock("./state/shell", () => ({ shellEnvironment: { openInEditor: "openInEditor" } }));
 vi.mock("./state/use-atom-command", () => ({ useAtomCommand: () => state.run }));
 vi.mock("./state/session", () => ({
@@ -37,6 +43,7 @@ beforeEach(() => {
   state.run.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.getPreference.mockReset().mockReturnValue(null);
   state.setPreference.mockReset();
+  state.customEditors = [];
 });
 
 it("does not use another environment's grant or change preferences when denied", async () => {
@@ -77,4 +84,26 @@ it("opens a saved Devin preference", async () => {
     environmentId: secondary,
     input: { cwd: "/work", editor: "devin" },
   });
+});
+
+it("opens a file in the custom editor that claims its type, leaving the preferred editor alone", async () => {
+  state.allowed.add(secondary);
+  state.getPreference.mockReturnValue("vscode");
+  state.customEditors = [
+    { id: "custom:notes", name: "Notes", command: "open -a Notes", fileExtensions: ["md"] },
+  ];
+  const open = useOpenInPreferredEditor(secondary, ["vscode"]);
+
+  expect(await open("/work/README.MD:12")).toMatchObject({
+    _tag: "Success",
+    value: "custom:notes",
+  });
+  expect(await open("/work/index.ts")).toMatchObject({ _tag: "Success", value: "vscode" });
+  expect(await open("/work")).toMatchObject({ _tag: "Success", value: "vscode" });
+  expect(state.run.mock.calls.map(([call]) => call.input)).toEqual([
+    { cwd: "/work/README.MD:12", editor: "custom:notes" },
+    { cwd: "/work/index.ts", editor: "vscode" },
+    { cwd: "/work", editor: "vscode" },
+  ]);
+  expect(state.setPreference).not.toHaveBeenCalled();
 });

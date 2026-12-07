@@ -22739,5 +22739,16 @@
   "15cf1e5f6faf65ee": "No voice matches.",
   "466fedece1f482ae": "Model",
   "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
-  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"
+  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
+  "26d330eeb3700e4d": "Editors",
+  "8bea9a0246a94f78": "Apps and commands to add to the Open in menu. The path being opened is added to the end of the command. Files with a listed extension open in that editor.",
+  "3a99603eee7901c5": "Remove all custom editors",
+  "ce7a3d492577eac6": "Remove all",
+  "f6769bc4152a684f": ["Custom editor ", ["number"]],
+  "c1660e80fe748cb8": "File extensions",
+  "64efd00f45a811f0": "md, txt (optional)",
+  "7a29a35b3c044902": ["Remove custom editor ", ["number"]],
+  "aa431929beaf0140": "Add editor",
+  "87a1d7c304b1dc7c": "Custom editors",
+  "15fc58319021061a": "open in menu app command add editor file type extension markdown"
 }

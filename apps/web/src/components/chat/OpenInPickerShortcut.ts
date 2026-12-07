@@ -2,12 +2,13 @@ import {
   buildRemoteOpenUrl,
   type EditorId,
   type EnvironmentId,
+  isCustomEditorId,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import { useEffect } from "react";
 
-import { usePreferredEditor } from "../../editorPreferences";
+import { useCustomEditors, usePreferredEditor, withCustomEditorIds } from "../../editorPreferences";
 import { editorLabelForPlatform } from "../../editorLabels";
 import { isOpenFavoriteEditorShortcut } from "../../keybindings";
 import { m } from "../../i18n/messages";
@@ -58,9 +59,12 @@ export function useOpenFavoriteEditorShortcut({
   const openInEditorMutation = useAtomCommand(shellEnvironment.openInEditor, "open in editor");
   const remote = useRemoteOpenState(environmentId);
   const remoteCapableEditors = useRemoteCapableEditors();
+  const customEditors = useCustomEditors(environmentId);
   // Matches the picker: remote editors run on the viewing machine.
   const [preferredEditor] = usePreferredEditor(
-    remote.mode === "local-exec" ? availableEditors : remoteCapableEditors,
+    remote.mode === "local-exec"
+      ? withCustomEditorIds(availableEditors, customEditors)
+      : remoteCapableEditors,
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a window keydown listener for the open-in-editor shortcut while enabled
@@ -76,8 +80,9 @@ export function useOpenFavoriteEditorShortcut({
       if (!openInCwd || !preferredEditor) return;
 
       event.preventDefault();
-      const label = editorLabelForPlatform(preferredEditor, navigator.platform);
+      const label = editorLabelForPlatform(preferredEditor, navigator.platform, m, customEditors);
       if (remote.mode === "remote-links") {
+        if (isCustomEditorId(preferredEditor)) return;
         const url = buildRemoteOpenUrl({
           editor: preferredEditor,
           ...remote.host,
@@ -102,6 +107,7 @@ export function useOpenFavoriteEditorShortcut({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [
+    customEditors,
     enabled,
     environmentId,
     keybindings,

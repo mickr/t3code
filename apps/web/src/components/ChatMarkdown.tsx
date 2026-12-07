@@ -22,6 +22,7 @@ import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
+  customEditorForPath,
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@t3tools/contracts";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
@@ -127,8 +128,10 @@ import { recordVisitForThread } from "../browserHistoryStore";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
 import {
   PreferredEditorEnvironmentRequiredError,
+  useCustomEditors,
   useOpenInPreferredEditor,
   usePreferredEditor,
+  withCustomEditorIds,
 } from "../editorPreferences";
 import { openInEditorMenuLabel } from "../editorLabels";
 import { useDiffThemeName } from "../lib/diffRendering";
@@ -773,8 +776,17 @@ function useChatMarkdownState(
         ? issueTrackerEnvironment.connections({ environmentId, input: {} })
         : null,
     ).data ?? undefined;
-  const [preferredEditor] = usePreferredEditor(availableEditors);
-  const preferredEditorMenuLabel = openInEditorMenuLabel(preferredEditor, messages);
+  const customEditors = useCustomEditors(environmentId);
+  const [preferredEditor] = usePreferredEditor(
+    withCustomEditorIds(availableEditors, customEditors),
+  );
+  // Names the editor a click opens: the one claiming the file's type, else the preferred one.
+  const editorMenuLabelFor = (filePath: string) =>
+    openInEditorMenuLabel(
+      customEditorForPath(customEditors, filePath)?.id ?? preferredEditor,
+      messages,
+      customEditors,
+    );
   const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
     reportFailure: false,
@@ -1107,7 +1119,9 @@ function useChatMarkdownState(
             ? () => openMarkdownMedia(mediaPath, fileLinkMeta.filePath)
             : undefined
         }
-        openInEditorMenuLabel={canOpenApp ? gt`Open app` : preferredEditorMenuLabel}
+        openInEditorMenuLabel={
+          canOpenApp ? gt`Open app` : editorMenuLabelFor(fileLinkMeta.filePath)
+        }
         onReveal={
           canUseShellActions && revealInFileManagerLabel !== undefined
             ? async () => revealFileInFileManager((await resolveHostPath()).absolutePath)

@@ -2,17 +2,21 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   AuthOrchestrationOperateScope,
   buildRemoteOpenUrl,
-  EditorId,
+  type CustomEditor,
+  customEditorForPath,
+  type EditorId,
   type EnvironmentId,
+  isCustomEditorId,
+  type OpenInEditorId,
   type ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { memo, use, useRef } from "react";
+import { type ComponentProps, memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { shortcutLabelForCommand } from "../../keybindings";
 import type { FileManagerAction } from "./OpenInPicker.logic";
 import { OPEN_FAVORITE_EDITOR_ATTRIBUTE } from "./OpenInPickerShortcut";
-import { usePreferredEditor } from "../../editorPreferences";
+import { useCustomEditors, usePreferredEditor, withCustomEditorIds } from "../../editorPreferences";
 import { editorLabelForPlatform } from "../../editorLabels";
 import type { MessageResolver } from "../../i18n/messages";
 import {
@@ -22,7 +26,7 @@ import {
   useRemoteOpenState,
 } from "../../remoteOpen";
 import { useEnvironment } from "../../state/environments";
-import { ChevronDownIcon, SquareArrowOutUpRightIcon } from "lucide-react";
+import { AppWindowIcon, ChevronDownIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 
 import { Group, GroupSeparator } from "../ui/group";
 import {
@@ -52,20 +56,52 @@ import {
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./useComposerMenuState";
 
-type OpenInOption = EditorIconOption & { label: string };
+type OpenInOption = Omit<EditorIconOption, "value"> & {
+  value: OpenInEditorId;
+  label: string;
+  /** A custom editor's own app icon, shown in place of `Icon`. */
+  iconSrc?: string;
+};
+
+/** An SVG, so an app's bitmap icon takes the size and spacing menus and buttons give icons. */
+function OpenInOptionIcon({
+  option,
+  ...props
+}: { option: Pick<OpenInOption, "Icon" | "iconSrc"> } & ComponentProps<"svg">) {
+  if (option.iconSrc === undefined) return <option.Icon {...props} />;
+  return (
+    <svg viewBox="0 0 16 16" {...props}>
+      <image href={option.iconSrc} width="16" height="16" />
+    </svg>
+  );
+}
 
 const resolveOpenInOptions = (
   platform: string,
-  availableEditors: ReadonlyArray<EditorId>,
+  availableEditors: ReadonlyArray<OpenInEditorId>,
+  customEditors: ReadonlyArray<CustomEditor>,
   resolve: MessageResolver,
 ): ReadonlyArray<OpenInOption> => {
-  const availableEditorSet = new Set(availableEditors);
-  return editorIconOptions(platform)
-    .filter((option) => availableEditorSet.has(option.value))
-    .map((option) => ({
-      ...option,
-      label: editorLabelForPlatform(option.value, platform, resolve),
-    }));
+  const availableEditorSet = new Set<string>(availableEditors);
+  return [
+    ...editorIconOptions(platform)
+      .filter((option) => availableEditorSet.has(option.value))
+      .map((option) => ({
+        ...option,
+        label: editorLabelForPlatform(option.value, platform, resolve),
+      })),
+    ...customEditors
+      .filter((editor) => availableEditorSet.has(editor.id))
+      .map((editor) => ({
+        Icon: AppWindowIcon,
+        value: editor.id,
+        label: editor.name,
+        // Only an embedded image: a setting must not make the menu fetch a URL.
+        ...(editor.icon?.startsWith("data:image/")
+          ? { iconSrc: editor.icon, kind: "brand" as const }
+          : { kind: "generic" as const }),
+      })),
+  ];
 };
 
 function getOpenInIconClass(kind: OpenInOption["kind"]) {
@@ -109,18 +145,31 @@ export const OpenInPicker = memo(function OpenInPicker({
   const remoteCapableEditors = useRemoteCapableEditors();
   const [remoteHintSeen, markRemoteHintSeen] = useRemoteOpenHint();
   const environmentLabel = useEnvironment(environmentId)?.label ?? null;
-  // Remote editors run on the viewing machine; only desktop can probe that PATH.
-  const effectiveEditors = remote.mode === "local-exec" ? availableEditors : remoteCapableEditors;
+  const customEditors = useCustomEditors(environmentId);
+  // Remote editors run on the viewing machine; only desktop can probe that PATH. Custom
+  // editors are commands on the server's machine, so they are offered only when it is this one.
+  const effectiveEditors =
+    remote.mode === "local-exec"
+      ? withCustomEditorIds(availableEditors, customEditors)
+      : remoteCapableEditors;
   const [preferredEditor, setPreferredEditor] = usePreferredEditor(effectiveEditors);
-  const isEditorUnavailable = (editor: EditorId | null) =>
+  // A file whose type a custom editor claims opens there, ahead of the preferred editor.
+  const claimingEditor =
+    remote.mode === "local-exec" && openInCwdIsFile && openInCwd
+      ? (customEditorForPath(customEditors, openInCwd)?.id ?? null)
+      : null;
+  const defaultEditor = claimingEditor ?? preferredEditor;
+  const isEditorUnavailable = (editor: OpenInEditorId | null) =>
     editor === "file-manager" && fileManagerAction === "unavailable";
 
-  const openInEditor = async (editorId: EditorId | null): Promise<boolean> => {
+  /** `null` opens in the default editor without changing which one is preferred. */
+  const openInEditor = async (editorId: OpenInEditorId | null): Promise<boolean> => {
     if (!openInCwd) return false;
-    const editor = editorId ?? preferredEditor;
+    const editor = editorId ?? defaultEditor;
     if (!editor || isEditorUnavailable(editor)) return false;
     if (remote.mode === "remote-unavailable") return false;
     if (remote.mode === "remote-links") {
+      if (isCustomEditorId(editor)) return false;
       const url = buildRemoteOpenUrl({
         editor,
         ...remote.host,
@@ -145,7 +194,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         ...(fileManagerAction === "reveal" && editor === "file-manager" ? { reveal: true } : {}),
       },
     });
-    setPreferredEditor(editor);
+    if (editor !== claimingEditor) setPreferredEditor(editor);
     return (await result)._tag === "Success";
   };
 
@@ -155,8 +204,13 @@ export const OpenInPicker = memo(function OpenInPicker({
   );
 
   const backgroundThread = use(BackgroundThreadContext);
-  const options = resolveOpenInOptions(navigator.platform, effectiveEditors, messages);
-  const primaryOption = options.find(({ value }) => value === preferredEditor) ?? null;
+  const options = resolveOpenInOptions(
+    navigator.platform,
+    effectiveEditors,
+    customEditors,
+    messages,
+  );
+  const primaryOption = options.find(({ value }) => value === defaultEditor) ?? null;
   const primaryLabel = isPanel
     ? primaryOption
       ? gt`Open in ${{ editor: primaryOption.label }}`
@@ -187,30 +241,37 @@ export const OpenInPicker = memo(function OpenInPicker({
               <T>No installed editors found</T>
             </MenuItem>
           )}
-          {options.map(({ label, Icon, value, kind }) => (
-            <MenuItem
-              density={presentation === "menu" ? "touch" : "default"}
-              disabled={
-                !openInCwd ||
-                !canOpenEditor ||
-                (presentation === "menu" && isEditorUnavailable(value))
-              }
-              key={value}
-              onClick={() => {
-                if (presentation === "menu") {
-                  void openInEditor(value);
-                } else {
-                  setPreferredEditor(value);
+          {options.map((option) => {
+            const { label, value, kind } = option;
+            return (
+              <MenuItem
+                density={presentation === "menu" ? "touch" : "default"}
+                disabled={
+                  !openInCwd ||
+                  !canOpenEditor ||
+                  (presentation === "menu" && isEditorUnavailable(value))
                 }
-              }}
-            >
-              <Icon aria-hidden="true" className={getOpenInIconClass(kind)} />
-              <MenuItemLabel>{label}</MenuItemLabel>
-              {value === preferredEditor && openFavoriteEditorShortcutLabel && (
-                <MenuShortcut>{openFavoriteEditorShortcutLabel}</MenuShortcut>
-              )}
-            </MenuItem>
-          ))}
+                key={value}
+                onClick={() => {
+                  if (presentation === "menu") {
+                    void openInEditor(value);
+                  } else {
+                    setPreferredEditor(value);
+                  }
+                }}
+              >
+                <OpenInOptionIcon
+                  option={option}
+                  aria-hidden="true"
+                  className={getOpenInIconClass(kind)}
+                />
+                <MenuItemLabel>{label}</MenuItemLabel>
+                {value === preferredEditor && openFavoriteEditorShortcutLabel && (
+                  <MenuShortcut>{openFavoriteEditorShortcutLabel}</MenuShortcut>
+                )}
+              </MenuItem>
+            );
+          })}
           {remote.mode === "remote-links" && !remoteHintSeen && (
             <MenuItem density={presentation === "menu" ? "touch" : "default"} disabled>
               {environmentLabel !== null
@@ -228,10 +289,13 @@ export const OpenInPicker = memo(function OpenInPicker({
         {primaryOption && (
           <MenuItem
             density={presentation === "menu" ? "touch" : "default"}
-            disabled={!openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)}
-            onClick={() => openInEditor(preferredEditor)}
+            disabled={!openInCwd || !canOpenEditor || isEditorUnavailable(defaultEditor)}
+            onClick={() => openInEditor(null)}
           >
-            <primaryOption.Icon className={cn("size-4", getOpenInIconClass(primaryOption.kind))} />
+            <OpenInOptionIcon
+              option={primaryOption}
+              className={cn("size-4", getOpenInIconClass(primaryOption.kind))}
+            />
             <MenuItemLabel>
               <T>
                 Open in <Var>{primaryOption.label}</Var>
@@ -266,19 +330,19 @@ export const OpenInPicker = memo(function OpenInPicker({
       part="primary"
       panel={isPanel}
       disabled={
-        !preferredEditor || !openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)
+        !primaryOption || !openInCwd || !canOpenEditor || isEditorUnavailable(defaultEditor)
       }
       {...(enableShortcut && !backgroundThread ? { [OPEN_FAVORITE_EDITOR_ATTRIBUTE]: "" } : {})}
       onClick={() => {
-        if (!preferredEditor) return;
-        const label = editorLabelForPlatform(preferredEditor, navigator.platform);
-        void openInEditor(preferredEditor).then((opened) => {
-          if (opened) announce(gt`Opened in ${{ editor: label }}`);
+        if (!primaryOption) return;
+        void openInEditor(null).then((opened) => {
+          if (opened) announce(gt`Opened in ${{ editor: primaryOption.label }}`);
         });
       }}
     >
-      {primaryOption?.Icon ? (
-        <primaryOption.Icon
+      {primaryOption ? (
+        <OpenInOptionIcon
+          option={primaryOption}
           aria-hidden="true"
           className={cn(
             isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5",

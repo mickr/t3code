@@ -10,11 +10,15 @@ import {
   ExternalLauncherUnknownEditorError,
   ExternalLauncherUnsupportedEditorError,
   ExternalLauncherUnsupportedTargetError,
-  type EditorId,
+  isCustomEditorId,
+  type CustomEditor,
   type FileManagerRevealKind,
   type LaunchEditorInput,
+  type OpenInEditorId,
+  type EditorId,
 } from "@t3tools/contracts";
 import { resolveEditorCommand } from "@t3tools/shared/editor";
+import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isCommandAvailable, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Config from "effect/Config";
@@ -33,6 +37,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { makeStaleWhileRevalidate } from "../environment/staleWhileRevalidate.ts";
 import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
+import { withCustomEditorIcons } from "./customEditorIcon.ts";
 import { WindowsVerbatimSpawn } from "./windowsVerbatimSpawn.ts";
 export {
   ExternalLauncherError,
@@ -46,7 +51,7 @@ export {
 } from "@t3tools/contracts";
 export type { LaunchEditorInput };
 interface EditorLaunch {
-  readonly editor: EditorId;
+  readonly editor: OpenInEditorId;
   readonly target: string;
   readonly command: string;
   readonly args: ReadonlyArray<string>;
@@ -535,12 +540,21 @@ export class ExternalLauncher extends Context.Service<
       FileManagerRevealKind | undefined
     >;
     readonly launchBrowser: (target: string) => Effect.Effect<void, ExternalLauncherError>;
-    readonly launchEditor: (input: LaunchEditorInput) => Effect.Effect<void, ExternalLauncherError>;
+    /** `customEditors` are the settings' own; without them a custom editor id is unknown. */
+    readonly launchEditor: (
+      input: LaunchEditorInput,
+      customEditors?: ReadonlyArray<CustomEditor>,
+    ) => Effect.Effect<void, ExternalLauncherError>;
+    /** Adds the icon of the app each editor's command opens, where it has none and one is found. */
+    readonly withCustomEditorIcons: (
+      editors: ReadonlyArray<CustomEditor>,
+    ) => Effect.Effect<ReadonlyArray<CustomEditor>>;
   }
 >()("t3/process/externalLauncher") {}
 
 const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
   input: LaunchEditorInput,
+  customEditors: ReadonlyArray<CustomEditor>,
 ): Effect.fn.Return<
   EditorLaunch,
   ExternalLauncherError,
@@ -553,6 +567,22 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
     "externalLauncher.cwd": input.cwd,
     "externalLauncher.platform": platform,
   });
+  if (isCustomEditorId(input.editor)) {
+    const custom = customEditors.find((editor) => editor.id === input.editor);
+    if (!custom) {
+      return yield* new ExternalLauncherUnknownEditorError({ editor: input.editor });
+    }
+    // The user's command decides how the path is read, so a position is dropped, not passed.
+    const target =
+      input.position === undefined
+        ? Option.match(parseTargetPathAndPosition(input.cwd), {
+            onNone: () => input.cwd,
+            onSome: ({ path }) => path,
+          })
+        : input.cwd;
+    const [command = "", ...args] = tokenizeCliArgs(custom.command);
+    return { editor: custom.id, target, command, args: [...args, target] };
+  }
   const editorDef = EDITORS.find((editor) => editor.id === input.editor);
   if (!editorDef) {
     return yield* new ExternalLauncherUnknownEditorError({ editor: input.editor });
@@ -846,6 +876,7 @@ const revealWindowsItem = Effect.fn("externalLauncher.revealWindowsItem")(functi
 
 const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
   input: LaunchEditorInput,
+  customEditors: ReadonlyArray<CustomEditor>,
   stockFolderClasses: Effect.Effect<ReadonlySet<string>>,
 ) {
   // Clients send `~/` host paths as written, and launches run without a shell to expand them.
@@ -853,7 +884,7 @@ const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
   const cwd = expandHomePath(input.cwd, home);
   const projectRoot =
     input.projectRoot === undefined ? undefined : expandHomePath(input.projectRoot, home);
-  const launch = yield* resolveEditorLaunch({ ...input, cwd, projectRoot });
+  const launch = yield* resolveEditorLaunch({ ...input, cwd, projectRoot }, customEditors);
   if (input.editor === "file-manager" && input.reveal === true) {
     const platform = yield* HostProcess.Platform;
     if (
@@ -1090,10 +1121,16 @@ export const make = Effect.gen(function* () {
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     ),
     launchEditor: Effect.fnUntraced(
-      function* (input) {
+      function* (input, customEditors = []) {
         return yield* provideCommandResolutionServices(
-          launchEditor(input, cachedStockWindowsFolderClasses),
+          launchEditor(input, customEditors, cachedStockWindowsFolderClasses),
         );
+      },
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    ),
+    withCustomEditorIcons: Effect.fnUntraced(
+      function* (editors) {
+        return yield* provideCommandResolutionServices(withCustomEditorIcons(editors));
       },
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     ),
