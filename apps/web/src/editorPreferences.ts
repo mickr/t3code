@@ -3,6 +3,7 @@ import {
   AuthOrchestrationOperateScope,
   type CustomEditor,
   customEditorForPath,
+  customEditorsFor,
   EDITORS,
   type EditorId,
   EnvironmentAuthorizationError,
@@ -155,7 +156,8 @@ export function useOpenInPreferredEditor(
     }
     const uri = /^file:\/\//iu.test(targetPath) ? parseFileUrlHref(targetPath) : null;
     const cwd = uri ? safeDecodeURIComponent(uri.path) : targetPath;
-    const allEditors = withCustomEditorIds(availableEditors, customEditors);
+    // Only an editor for any file can be the preferred one; a file type's editor opens its own.
+    const allEditors = withCustomEditorIds(availableEditors, customEditorsFor(customEditors, null));
     const editor =
       customEditorForPath(customEditors, cwd)?.id ?? resolveAndPersistPreferredEditor(allEditors);
     if (!editor) {

@@ -5,6 +5,7 @@ import {
   type ContextMenuItem,
   type EnvironmentId,
   type ContextMenuSource,
+  customEditorsFor,
   isCustomEditorId,
   type OpenInEditorId,
 } from "@t3tools/contracts";
@@ -76,6 +77,8 @@ export interface FileContextMenuCapabilities {
 function buildFileContextMenuItems(input: {
   readonly hasAbsolutePath: boolean;
   readonly capabilities: FileContextMenuCapabilities;
+  /** The editors offered for this target: a file type's own editor only for its files. */
+  readonly editorIds: ReadonlyArray<OpenInEditorId>;
   /** Data URLs by editor id: rasterized logos, and the app icons of custom editors. */
   readonly editorIcons: ReadonlyMap<string, string>;
   readonly editorLabel: (editor: OpenInEditorId) => string;
@@ -97,7 +100,7 @@ function buildFileContextMenuItems(input: {
       icon: "folder-tree",
     });
   }
-  const editorIds = input.capabilities.editorIds.filter((id) => id !== "file-manager");
+  const editorIds = input.editorIds.filter((id) => id !== "file-manager");
   if (editorIds.length > 0) {
     items.push({
       id: "open-with",
@@ -162,6 +165,12 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     EDITOR_LABEL_BY_ID.get(editor) ??
     customEditors.find((candidate) => candidate.id === editor)?.name ??
     editor;
+  const editorIdsFor = (target: FileContextMenuTarget): ReadonlyArray<OpenInEditorId> => [
+    ...builtInEditors,
+    ...customEditorsFor(customEditors, target.isDirectory === true ? null : target.filePath).map(
+      (editor) => editor.id,
+    ),
+  ];
   const editorFailureTitle = (editor: OpenInEditorId) =>
     resolve(msg`Could not open in ${{ editor: editorLabel(editor) }}`);
 
@@ -223,6 +232,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
     const items = buildFileContextMenuItems({
       hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
       capabilities,
+      editorIds: editorIdsFor(target),
       editorIcons,
       editorLabel,
       resolve,
@@ -238,6 +248,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
       buildFileContextMenuItems({
         hasAbsolutePath: resolveFileContextMenuAbsolutePath(target) !== null,
         capabilities,
+        editorIds: editorIdsFor(target),
         editorIcons,
         editorLabel,
         resolve,

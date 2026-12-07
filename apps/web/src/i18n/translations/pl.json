@@ -24673,14 +24673,15 @@
   "9cbfb8fc9be6b579": ["Obserwowanie pull requestów ", ["references"]],
   "8aa9ad39cfb09049": "Relay ogranicza aktualizacje aktywności agenta z tego środowiska.",
   "26d330eeb3700e4d": "Edytory",
-  "8bea9a0246a94f78": "Aplikacje i polecenia dodawane do menu Otwórz w. Otwierana ścieżka jest dodawana na końcu polecenia. Pliki z podanym rozszerzeniem otwierają się w tym edytorze.",
   "3a99603eee7901c5": "Usuń wszystkie własne edytory",
   "ce7a3d492577eac6": "Usuń wszystkie",
   "f6769bc4152a684f": ["Własny edytor ", ["number"]],
   "c1660e80fe748cb8": "Rozszerzenia plików",
   "64efd00f45a811f0": "md, txt (opcjonalnie)",
   "7a29a35b3c044902": ["Usuń własny edytor ", ["number"]],
-  "aa431929beaf0140": "Dodaj edytor",
   "87a1d7c304b1dc7c": "Własne edytory",
-  "15fc58319021061a": "otwórz w menu aplikacja polecenie dodaj edytor typ pliku rozszerzenie markdown"
+  "15fc58319021061a": "otwórz w menu aplikacja polecenie dodaj edytor typ pliku rozszerzenie markdown",
+  "7868e3773cbd17c0": "Aplikacje i polecenia dodawane do menu Otwórz w. Otwierana ścieżka jest dodawana na końcu polecenia. Edytor z rozszerzeniami plików otwiera te pliki, także linki w czacie, i jest proponowany tylko dla nich.",
+  "f95dc9844b0f36fa": "Wybierz aplikację…",
+  "ce9baabdc0a2310e": "Dodaj polecenie"
 }

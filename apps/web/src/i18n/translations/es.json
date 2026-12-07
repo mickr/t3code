@@ -23032,14 +23032,15 @@
   "9cbfb8fc9be6b579": ["Siguiendo las solicitudes de incorporación ", ["references"]],
   "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno.",
   "26d330eeb3700e4d": "Editores",
-  "8bea9a0246a94f78": "Apps y comandos que se añaden al menú Abrir en. La ruta que se abre se añade al final del comando. Los archivos con una extensión de la lista se abren en ese editor.",
   "3a99603eee7901c5": "Quitar todos los editores personalizados",
   "ce7a3d492577eac6": "Quitar todos",
   "f6769bc4152a684f": ["Editor personalizado ", ["number"]],
   "c1660e80fe748cb8": "Extensiones de archivo",
   "64efd00f45a811f0": "md, txt (opcional)",
   "7a29a35b3c044902": ["Quitar el editor personalizado ", ["number"]],
-  "aa431929beaf0140": "Añadir editor",
   "87a1d7c304b1dc7c": "Editores personalizados",
-  "15fc58319021061a": "abrir en menú app comando añadir editor tipo de archivo extensión markdown"
+  "15fc58319021061a": "abrir en menú app comando añadir editor tipo de archivo extensión markdown",
+  "7868e3773cbd17c0": "Apps y comandos que se añaden al menú Abrir en. La ruta que se abre se añade al final del comando. Un editor con extensiones de archivo abre esos archivos, incluidos los enlaces del chat, y solo se ofrece para ellos.",
+  "f95dc9844b0f36fa": "Elegir app…",
+  "ce9baabdc0a2310e": "Añadir comando"
 }

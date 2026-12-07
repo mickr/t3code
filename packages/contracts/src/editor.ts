@@ -161,7 +161,10 @@ export const CustomEditor = Schema.Struct({
   name: TrimmedNonEmptyString,
   /** A command line run on the server's machine, with the path to open added as its last argument. */
   command: TrimmedNonEmptyString,
-  /** Lowercase, without the dot. Files with one of these open here instead of the preferred editor. */
+  /**
+   * Lowercase, without the dot. Files with one of these open here instead of the preferred
+   * editor, and the editor is offered for those files only. Empty: offered for anything.
+   */
   fileExtensions: Schema.Array(TrimmedNonEmptyString),
   /** The app's icon as a data URL. The server fills it in when the command names an app it can find. */
   icon: Schema.optional(Schema.String),
@@ -186,6 +189,20 @@ export const customEditorForPath = (
   const extension = name.slice(dot + 1).toLowerCase();
   return customEditors.find((editor) => editor.fileExtensions.includes(extension));
 };
+
+/**
+ * The custom editors offered for a target: those with no file types, which open anything, and
+ * those claiming this file's type. `null` is a folder, or a target that is no single file.
+ */
+export const customEditorsFor = (
+  customEditors: ReadonlyArray<CustomEditor>,
+  filePath: string | null,
+): ReadonlyArray<CustomEditor> =>
+  customEditors.filter(
+    (editor) =>
+      editor.fileExtensions.length === 0 ||
+      (filePath !== null && customEditorForPath([editor], filePath) !== undefined),
+  );
 
 export const FileManagerRevealKind = Schema.Literals(["finder", "file-explorer", "files"]);
 export type FileManagerRevealKind = typeof FileManagerRevealKind.Type;
