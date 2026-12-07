@@ -23062,5 +23062,16 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % använt över ", ["accounts"], " konton"],
   "39b83a62239554fc": "Återställ riktning för användningsgränsstaplar till standard",
   "1d28859f957f9a4b": "Använt",
-  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"]
+  "4817dcff4ca87b3a": [["elapsed"], " % använt vid det här laget"],
+  "26d330eeb3700e4d": "Redigerare",
+  "8bea9a0246a94f78": "Appar och kommandon som läggs till i menyn Öppna i. Sökvägen som öppnas läggs till sist i kommandot. Filer med ett angivet filtillägg öppnas i den redigeraren.",
+  "3a99603eee7901c5": "Ta bort alla egna redigerare",
+  "ce7a3d492577eac6": "Ta bort alla",
+  "f6769bc4152a684f": ["Egen redigerare ", ["number"]],
+  "c1660e80fe748cb8": "Filtillägg",
+  "64efd00f45a811f0": "md, txt (valfritt)",
+  "7a29a35b3c044902": ["Ta bort egen redigerare ", ["number"]],
+  "aa431929beaf0140": "Lägg till redigerare",
+  "87a1d7c304b1dc7c": "Egna redigerare",
+  "15fc58319021061a": "öppna i meny app kommando lägg till redigerare filtyp filtillägg markdown"
 }
