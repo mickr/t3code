@@ -99,12 +99,20 @@ jobs:
           xcrun stapler validate "$app"
           spctl --assess --type execute -vv "$app"
 
+      # The installed app follows this repository's latest release (GITHUB_REPOSITORY is baked into
+      # its app-update.yml) and updates from latest-mac.yml, the zip, and the blockmaps.
       - name: Publish release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.build.outputs.version }}
           DMG: ${{ steps.build.outputs.dmg }}
         run: |
-          gh release create "v$VERSION" "$DMG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          set -euo pipefail
+          # A build without blockmaps still updates, by full download.
+          shopt -s nullglob
+          grep -q "T3-Code-$VERSION-arm64.zip" release/latest-mac.yml
+          gh release create "v$VERSION" "$DMG" release/*.zip release/*.blockmap release/latest-mac.yml \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --latest --title "T3 Code $VERSION" \
             --notes "Fork build of ${GITHUB_SHA::10}. Apple Silicon only. Signed with Developer ID and notarized."
