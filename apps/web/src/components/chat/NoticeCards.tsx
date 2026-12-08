@@ -100,7 +100,7 @@ function NoticeCardShell({
       data-v2-item-type="system_notice"
       data-v2-item-visibility={visibility}
       data-notice-card={kind}
-      className="group/row flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-3"
+      className="group/row mb-1 flex min-w-0 flex-col gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-3"
     >
       <div className="flex min-w-0 items-center gap-2">
         <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background text-muted-foreground">
