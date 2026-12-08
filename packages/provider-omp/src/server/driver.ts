@@ -1,8 +1,4 @@
-import {
-  ProviderDriverKind,
-  type ServerProviderSlashCommand,
-  TextGenerationError,
-} from "@t3tools/contracts";
+import { ProviderDriverKind, TextGenerationError } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -33,7 +29,7 @@ import { OmpAdapterV2Driver, type OmpAdapterV2DriverEnv } from "./adapter.ts";
 import {
   buildInitialOmpProviderSnapshot,
   checkOmpProviderStatus,
-  ompSlashCommands,
+  type OmpAdvertisedCommands,
 } from "./status.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("omp");
@@ -108,15 +104,19 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
     // OMP lists its commands, skills, and extension commands only inside a session, and a status
     // check must not open one, so the snapshot shows the list the latest session advertised.
-    const advertisedCommands = yield* SubscriptionRef.make<
-      ReadonlyArray<ServerProviderSlashCommand> | undefined
-    >(undefined);
-    const withAdvertisedCommands = <Provider extends { readonly slashCommands: unknown }>(
+    const advertisedCommands = yield* SubscriptionRef.make<OmpAdvertisedCommands | undefined>(
+      undefined,
+    );
+    const withAdvertisedCommands = <
+      Provider extends { readonly slashCommands: unknown; readonly skills: unknown },
+    >(
       provider: Provider,
     ) =>
       SubscriptionRef.get(advertisedCommands).pipe(
-        Effect.map((slashCommands) =>
-          slashCommands === undefined ? provider : { ...provider, slashCommands },
+        Effect.map((advertised) =>
+          advertised === undefined
+            ? provider
+            : { ...provider, slashCommands: advertised.slashCommands, skills: advertised.skills },
         ),
       );
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<OmpSettings>>({
@@ -160,8 +160,8 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
       environment,
       enabled,
       config: effectiveConfig,
-      onAvailableCommandsUpdate: (commands) =>
-        SubscriptionRef.set(advertisedCommands, ompSlashCommands(commands)),
+      onAvailableCommandsUpdate: (advertised) =>
+        SubscriptionRef.set(advertisedCommands, advertised),
     }).pipe(
       Effect.mapError(
         (cause) =>

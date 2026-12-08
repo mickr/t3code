@@ -3,8 +3,10 @@ import {
   ProviderDriverKind,
   type ProviderOptionDescriptor,
   type ServerProviderModel,
+  type ServerProviderSkill,
   type ServerProviderSlashCommand,
 } from "@t3tools/contracts";
+import { matchInlineSkills } from "@t3tools/shared/inlineSkills";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as DateTime from "effect/DateTime";
@@ -127,35 +129,72 @@ const MAX_COMMAND_NAME_LENGTH = 128;
 // The menu shows one line per command, and a user's skills run to well over a hundred entries.
 const MAX_COMMAND_TEXT_LENGTH = 256;
 
+const OMP_SKILL_COMMAND_PREFIX = "skill:";
+
+export interface OmpAdvertisedCommands {
+  readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
+  readonly skills: ReadonlyArray<ServerProviderSkill>;
+}
+
 /**
- * The commands an OMP session advertises, as the composer lists them. Skills and extension
- * commands stay slash commands under OMP's own names (`skill:tdd`), which is how OMP runs them.
+ * The commands an OMP session advertises, split the way the composer offers them: `skill:<name>`
+ * commands become skills (the `$` picker and message chips), everything else stays a slash command.
  */
-export function ompSlashCommands(
+export function ompAdvertisedCommands(
   commands: ReadonlyArray<{
     readonly name: string;
     readonly description?: string | null | undefined;
     readonly input?: { readonly hint?: string | null | undefined } | null | undefined;
   }>,
-): ReadonlyArray<ServerProviderSlashCommand> {
+): OmpAdvertisedCommands {
   const seen = new Set<string>();
-  return commands.flatMap((command) => {
+  const slashCommands: Array<ServerProviderSlashCommand> = [];
+  const skills: Array<ServerProviderSkill> = [];
+  for (const command of commands) {
     const name = command.name.trim();
     const key = name.toLowerCase();
     // T3 Code's own `/model` opens the model picker; OMP's only prints the selection.
-    if (key === "model") return [];
-    if (name.length === 0 || name.length > MAX_COMMAND_NAME_LENGTH || seen.has(key)) return [];
+    if (key === "model") continue;
+    if (name.length === 0 || name.length > MAX_COMMAND_NAME_LENGTH || seen.has(key)) continue;
     seen.add(key);
     const description = command.description?.trim().slice(0, MAX_COMMAND_TEXT_LENGTH).trim();
-    const hint = command.input?.hint?.trim().slice(0, MAX_COMMAND_TEXT_LENGTH).trim();
-    return [
-      {
-        name,
+    if (key.startsWith(OMP_SKILL_COMMAND_PREFIX)) {
+      const skillName = name.slice(OMP_SKILL_COMMAND_PREFIX.length).trim();
+      if (skillName.length === 0) continue;
+      skills.push({
+        name: skillName,
         ...(description ? { description } : {}),
-        ...(hint ? { input: { hint } } : {}),
-      },
-    ];
-  });
+        path: `acp://skill/${encodeURIComponent(skillName)}`,
+        scope: "agent",
+        enabled: true,
+      });
+      continue;
+    }
+    const hint = command.input?.hint?.trim().slice(0, MAX_COMMAND_TEXT_LENGTH).trim();
+    slashCommands.push({
+      name,
+      ...(description ? { description } : {}),
+      ...(hint ? { input: { hint } } : {}),
+    });
+  }
+  return { slashCommands, skills };
+}
+
+/**
+ * The composer writes a picked skill as `$<name>`; OMP runs a skill from `/skill:<name>`
+ * anywhere in the prompt. Only names OMP advertised as skills are rewritten.
+ */
+export function ompSkillPromptText(
+  text: string,
+  skills: ReadonlyArray<ServerProviderSkill>,
+): string {
+  let rewritten = "";
+  let cursor = 0;
+  for (const match of matchInlineSkills(text, skills)) {
+    rewritten += `${text.slice(cursor, match.start)}/skill:${match.skill.name}`;
+    cursor = match.end;
+  }
+  return cursor === 0 ? text : rewritten + text.slice(cursor);
 }
 
 const snapshot = (

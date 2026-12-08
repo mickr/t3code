@@ -8,7 +8,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { OmpSettings } from "../settings.ts";
-import { checkOmpProviderStatus, ompSlashCommands } from "./status.ts";
+import { checkOmpProviderStatus, ompAdvertisedCommands, ompSkillPromptText } from "./status.ts";
 
 const encoder = new TextEncoder();
 const settings = Schema.decodeSync(OmpSettings)({ enabled: true, binaryPath: "/opt/omp/bin/omp" });
@@ -217,9 +217,9 @@ describe("checkOmpProviderStatus", () => {
 });
 
 // Entries recorded from an `omp acp` session's `available_commands_update` on omp 19.4.6.
-it("lists skills and extension commands under the names OMP runs them by", () => {
+it("offers OMP's skill commands as skills and keeps the rest as slash commands", () => {
   assert.deepEqual(
-    ompSlashCommands([
+    ompAdvertisedCommands([
       {
         name: "compact",
         description: "Compact the conversation",
@@ -230,22 +230,44 @@ it("lists skills and extension commands under the names OMP runs them by", () =>
         description: "Use only when the user explicitly asks for TDD",
         input: { hint: "arguments" },
       },
+      { name: "Skill:TDD", description: "the same skill again" },
+      { name: "skill:voice", description: " " },
       { name: "autoresearch", description: " ", input: null },
       { name: "model", description: "Show current model selection", input: { hint: "[model]" } },
       { name: "Compact", description: "a second command by the same name" },
     ]),
-    [
-      {
-        name: "compact",
-        description: "Compact the conversation",
-        input: { hint: "[soft|remote|snapcompact|handoff] [focus]" },
-      },
-      {
-        name: "skill:tdd",
-        description: "Use only when the user explicitly asks for TDD",
-        input: { hint: "arguments" },
-      },
-      { name: "autoresearch" },
-    ],
+    {
+      slashCommands: [
+        {
+          name: "compact",
+          description: "Compact the conversation",
+          input: { hint: "[soft|remote|snapcompact|handoff] [focus]" },
+        },
+        { name: "autoresearch" },
+      ],
+      skills: [
+        {
+          name: "tdd",
+          description: "Use only when the user explicitly asks for TDD",
+          path: "acp://skill/tdd",
+          scope: "agent",
+          enabled: true,
+        },
+        { name: "voice", path: "acp://skill/voice", scope: "agent", enabled: true },
+      ],
+    },
   );
+});
+
+it("sends a picked skill to OMP as the /skill: command it runs", () => {
+  const { skills } = ompAdvertisedCommands([{ name: "skill:voice" }, { name: "skill:tdd" }]);
+  assert.strictEqual(
+    ompSkillPromptText("$voice rewrite this", skills),
+    "/skill:voice rewrite this",
+  );
+  assert.strictEqual(
+    ompSkillPromptText("Draft it, then $tdd and $voice", skills),
+    "Draft it, then /skill:tdd and /skill:voice",
+  );
+  assert.strictEqual(ompSkillPromptText("Pay $100 and $unknown", skills), "Pay $100 and $unknown");
 });
