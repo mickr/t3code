@@ -2,6 +2,9 @@ import {
   isOrchestrationV2WorkActive,
   isToolLifecycleItemType,
   type AssetResource,
+  type OrchestrationV2Advisory,
+  type OrchestrationV2AdvisoryNote,
+  type OrchestrationV2AdvisorySeverity,
   type RuntimeItemStatus,
   type ToolActivitySource,
   type ToolActivitySurface,
@@ -1067,4 +1070,133 @@ export function liveThoughtLine(markdown: string): string {
   // CJK sentences end in full-width marks with no space after them.
   const end = /[.?!]["'”’)]?(?=\s)|[。！？]["'”’）」』]?/.exec(text);
   return end ? text.slice(0, end.index + end[0].length) : text;
+}
+
+const ADVISORY_SEVERITY_ORDER: ReadonlyArray<OrchestrationV2AdvisorySeverity> = [
+  "blocker",
+  "concern",
+  "nit",
+  "note",
+];
+
+export const ADVISORY_COLLAPSE_THRESHOLD = 3;
+
+export function advisorySeverityLabel(
+  severity: OrchestrationV2AdvisorySeverity,
+  resolve: M = mFallback,
+): string {
+  switch (severity) {
+    case "blocker":
+      return resolve(msg({ context: "advisory severity, blocking issue" })`Blocker`);
+    case "concern":
+      return resolve(msg({ context: "advisory severity, warning or concern" })`Concern`);
+    case "nit":
+      return resolve(msg({ context: "advisory severity, minor suggestion" })`Nit`);
+    case "note":
+      return resolve(msg({ context: "advisory severity, informational note" })`Note`);
+  }
+}
+
+function advisorySeverityCountLabel(
+  severity: OrchestrationV2AdvisorySeverity,
+  count: number,
+  resolve: M,
+): string {
+  switch (severity) {
+    case "blocker":
+      return resolve(
+        msg`${plural(
+          { count },
+          { one: part`${{ count }} blocker`, other: part`${{ count }} blockers` },
+        )}`,
+      );
+    case "concern":
+      return resolve(
+        msg`${plural(
+          { count },
+          { one: part`${{ count }} concern`, other: part`${{ count }} concerns` },
+        )}`,
+      );
+    case "nit":
+      return resolve(
+        msg`${plural({ count }, { one: part`${{ count }} nit`, other: part`${{ count }} nits` })}`,
+      );
+    case "note":
+      return resolve(
+        msg`${plural(
+          { count },
+          { one: part`${{ count }} note`, other: part`${{ count }} notes` },
+        )}`,
+      );
+  }
+}
+
+export interface AdvisorySummary {
+  readonly severity: OrchestrationV2AdvisorySeverity;
+  readonly headingParts: ReadonlyArray<{
+    readonly severity: OrchestrationV2AdvisorySeverity;
+    readonly label: string;
+  }>;
+  readonly sourceLabel: string;
+  readonly showPerNoteAdvisor: boolean;
+  readonly notes: ReadonlyArray<
+    OrchestrationV2AdvisoryNote & {
+      readonly key: string;
+      readonly severity: OrchestrationV2AdvisorySeverity;
+    }
+  >;
+}
+
+export function summarizeAdvisory(
+  advisory: OrchestrationV2Advisory,
+  resolve: M = mFallback,
+): AdvisorySummary {
+  const seenKeys = new Map<string, number>();
+  const notes = advisory.notes.map((entry) => {
+    const severity = entry.severity ?? ("note" as const);
+    const baseKey = `${severity}:${entry.advisor ?? ""}:${entry.note}`;
+    const occurrence = (seenKeys.get(baseKey) ?? 0) + 1;
+    seenKeys.set(baseKey, occurrence);
+    return {
+      ...entry,
+      key: occurrence === 1 ? baseKey : `${baseKey}#${occurrence}`,
+      severity,
+    };
+  });
+  const severity =
+    ADVISORY_SEVERITY_ORDER.find((candidate) =>
+      notes.some((entry) => entry.severity === candidate),
+    ) ?? "note";
+  const headingParts =
+    notes.length === 1
+      ? [{ severity, label: advisorySeverityLabel(severity, resolve) }]
+      : ADVISORY_SEVERITY_ORDER.flatMap((candidate) => {
+          const count = notes.filter((entry) => entry.severity === candidate).length;
+          return count === 0
+            ? []
+            : [
+                {
+                  severity: candidate,
+                  label: advisorySeverityCountLabel(candidate, count, resolve),
+                },
+              ];
+        });
+  const advisorNames = new Set(
+    notes.map((entry) => {
+      const trimmed = entry.advisor?.trim();
+      return trimmed && trimmed !== "default" ? trimmed : undefined;
+    }),
+  );
+  const [singleAdvisor] = advisorNames;
+  const sourceLabel =
+    advisorNames.size === 1 && singleAdvisor !== undefined
+      ? singleAdvisor
+      : resolve(msg({ context: "label for the passive review advisor" })`Advisor`);
+  return {
+    severity,
+    headingParts,
+    sourceLabel,
+    showPerNoteAdvisor: advisorNames.size > 1,
+    notes,
+  };
 }

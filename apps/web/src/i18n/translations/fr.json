@@ -23148,5 +23148,51 @@
   "15fc58319021061a": "ouvrir dans menu app commande ajouter éditeur type de fichier extension markdown",
   "7868e3773cbd17c0": "Apps et commandes à ajouter au menu Ouvrir dans. Le chemin à ouvrir est ajouté à la fin de la commande. Un éditeur avec des extensions de fichier ouvre ces fichiers, y compris les liens dans le chat, et n’est proposé que pour eux.",
   "f95dc9844b0f36fa": "Choisir une app…",
-  "ce9baabdc0a2310e": "Ajouter une commande"
+  "ce9baabdc0a2310e": "Ajouter une commande",
+  "ad9126a758fb2372": "Bloquant",
+  "37244fc49234a3b7": "Point d'attention",
+  "0fbf8eac3a004215": "Détail",
+  "f9576ccdaf817b0c": "Note",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bloquant"],
+        "other": [["count"], " bloquants"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " point d'attention"],
+        "other": [["count"], " points d'attention"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " détail"],
+        "other": [["count"], " détails"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Conseiller",
+  "c71cf520fca0ad2c": [
+    "Afficher ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " de plus"],
+        "other": [["count"], " de plus"]
+      }
+    ]
+  ]
 }

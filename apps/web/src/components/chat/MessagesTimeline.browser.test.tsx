@@ -2116,3 +2116,87 @@ it("keeps concurrent approvals actionable outside collapsed work and restores se
     .toBeVisible();
   await expect.element(screen.getByText("Open the current tab", { exact: true })).toBeVisible();
 });
+
+it("renders advisory system notices as rich cards and collapses more than three notes", async () => {
+  const threadId = ThreadId.make("thread-advisory");
+  const now = DateTime.makeUnsafe(CREATED_AT);
+  const singleNotice = {
+    id: TurnItemId.make("item-advisory-single"),
+    threadId,
+    runId: RunId.make("run-advisory-1"),
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 1,
+    type: "system_notice" as const,
+    status: "completed" as const,
+    title: "Advisor · Concern",
+    level: "warning" as const,
+    message: "Check `lock.ts` TTL before shipping.",
+    advisory: {
+      notes: [{ note: "Check `lock.ts` TTL before shipping.", severity: "concern" as const }],
+    },
+    startedAt: now,
+    completedAt: now,
+    updatedAt: now,
+  };
+  const multiNotice = {
+    ...singleNotice,
+    id: TurnItemId.make("item-advisory-multi"),
+    ordinal: 2,
+    level: "error" as const,
+    title: "Advisor · 1 blocker · 2 concerns · 1 nit",
+    message: "Multiple notes",
+    advisory: {
+      notes: [
+        {
+          note: "Close the escape hatch first.",
+          severity: "blocker" as const,
+          advisor: "security",
+        },
+        { note: "Check Redis lock TTL.", severity: "concern" as const, advisor: "reliability" },
+        { note: "Verify retry backoff.", severity: "concern" as const, advisor: "reliability" },
+        { note: "Trim unused import.", severity: "nit" as const },
+      ],
+    },
+  };
+  const timelineEntries = deriveTimelineEntriesFromVisibleTurnItems({
+    visibleTurnItems: [
+      {
+        sourceThreadId: threadId,
+        sourceItemId: singleNotice.id,
+        position: 1,
+        visibility: "local",
+        item: singleNotice,
+      },
+      {
+        sourceThreadId: threadId,
+        sourceItemId: multiNotice.id,
+        position: 2,
+        visibility: "local",
+        item: multiNotice,
+      },
+    ],
+    optimisticMessages: [],
+  });
+
+  await using screen = await renderElement(
+    <MessagesTimeline {...baseProps()} timelineEntries={timelineEntries} />,
+  );
+
+  await expect.element(screen.getByText("Concern", { exact: true }).first()).toBeVisible();
+  await expect.element(screen.getByText("lock.ts", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("1 blocker", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("2 concerns", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("1 nit", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("security", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Close the escape hatch first.")).toBeVisible();
+  await expect.element(screen.getByText("Trim unused import.")).not.toBeInTheDocument();
+
+  await screen.getByRole("button", { name: "Show 1 more", exact: true }).click();
+  await expect.element(screen.getByText("Trim unused import.")).toBeVisible();
+  await screen.getByRole("button", { name: "Show fewer", exact: true }).click();
+  await expect.element(screen.getByText("Trim unused import.")).not.toBeInTheDocument();
+});

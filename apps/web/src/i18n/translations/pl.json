@@ -24678,5 +24678,54 @@
   "15fc58319021061a": "otwórz w menu aplikacja polecenie dodaj edytor typ pliku rozszerzenie markdown",
   "7868e3773cbd17c0": "Aplikacje i polecenia dodawane do menu Otwórz w. Otwierana ścieżka jest dodawana na końcu polecenia. Edytor z rozszerzeniami plików otwiera te pliki, także linki w czacie, i jest proponowany tylko dla nich.",
   "f95dc9844b0f36fa": "Wybierz aplikację…",
-  "ce9baabdc0a2310e": "Dodaj polecenie"
+  "ce9baabdc0a2310e": "Dodaj polecenie",
+  "ad9126a758fb2372": "Bloker",
+  "37244fc49234a3b7": "Zastrzeżenie",
+  "0fbf8eac3a004215": "Drobiazg",
+  "f9576ccdaf817b0c": "Uwaga",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bloker"],
+        "few": [["count"], " blokery"],
+        "other": [["count"], " blokerów"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zastrzeżenie"],
+        "few": [["count"], " zastrzeżenia"],
+        "other": [["count"], " zastrzeżeń"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " drobiazg"],
+        "few": [["count"], " drobiazgi"],
+        "other": [["count"], " drobiazgów"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Doradca",
+  "c71cf520fca0ad2c": [
+    "Pokaż jeszcze ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"]],
+        "other": [["count"]]
+      }
+    ]
+  ]
 }

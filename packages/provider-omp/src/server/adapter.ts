@@ -29,6 +29,7 @@ import type * as McpProviderSessions from "@t3tools/provider-core/server/McpProv
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { OmpSettings } from "../settings.ts";
+import { resolveOmpSessionsDir, watchOmpAdvisorNotices } from "./advisorTranscript.ts";
 import { extractOmpElicitationForm } from "./elicitation.ts";
 
 const OMP_PROVIDER = ProviderDriverKind.make("omp");
@@ -122,6 +123,15 @@ const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (options: OmpAd
       // OMP advertises `compact` among its session commands.
       compactViaAdvertisedCommand: true,
       extractElicitationForm: extractOmpElicitationForm,
+      // OMP's ACP server drops custom advisor messages live; tail the session JSONL instead.
+      watchSessionNotices: ({ sessionId, cwd, mode, emit }) =>
+        watchOmpAdvisorNotices({
+          sessionId,
+          cwd,
+          mode,
+          sessionsDir: resolveOmpSessionsDir(options.environment),
+          emit,
+        }),
       ...(options.onAvailableCommandsUpdate === undefined
         ? {}
         : { onAvailableCommandsUpdate: options.onAvailableCommandsUpdate }),

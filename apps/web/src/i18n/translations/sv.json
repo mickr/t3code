@@ -22886,5 +22886,51 @@
   "15fc58319021061a": "öppna i meny app kommando lägg till redigerare filtyp filtillägg markdown",
   "7868e3773cbd17c0": "Appar och kommandon som läggs till i menyn Öppna i. Sökvägen som öppnas läggs till sist i kommandot. En redigerare med filtillägg öppnar de filerna, även länkar i chatten, och erbjuds bara för dem.",
   "f95dc9844b0f36fa": "Välj app…",
-  "ce9baabdc0a2310e": "Lägg till kommando"
+  "ce9baabdc0a2310e": "Lägg till kommando",
+  "ad9126a758fb2372": "Blockerare",
+  "37244fc49234a3b7": "Anmärkning",
+  "0fbf8eac3a004215": "Detalj",
+  "f9576ccdaf817b0c": "Anteckning",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " blockerare"],
+        "other": [["count"], " blockerare"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anmärkning"],
+        "other": [["count"], " anmärkningar"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " detalj"],
+        "other": [["count"], " detaljer"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Rådgivare",
+  "c71cf520fca0ad2c": [
+    "Visa ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " till"],
+        "other": [["count"], " till"]
+      }
+    ]
+  ]
 }

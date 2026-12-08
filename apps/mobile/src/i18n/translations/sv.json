@@ -13558,5 +13558,62 @@
     ]
   ],
   "172bd168010e1783": "Ingen talmodell matchar.",
-  "15cf1e5f6faf65ee": "Ingen röst matchar."
+  "15cf1e5f6faf65ee": "Ingen röst matchar.",
+  "c71cf520fca0ad2c": [
+    "Visa ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " till"],
+        "other": [["count"], " till"]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Blockerare",
+  "37244fc49234a3b7": "Anmärkning",
+  "0fbf8eac3a004215": "Detalj",
+  "f9576ccdaf817b0c": "Anteckning",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " blockerare"],
+        "other": [["count"], " blockerare"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anmärkning"],
+        "other": [["count"], " anmärkningar"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " detalj"],
+        "other": [["count"], " detaljer"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anteckning"],
+        "other": [["count"], " anteckningar"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Rådgivare",
+  "081f10ffebb1d624": [["heading"], " från ", ["source"]]
 }

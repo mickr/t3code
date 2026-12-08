@@ -34,7 +34,9 @@ import {
   workEntryRowLabel,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
+  ADVISORY_COLLAPSE_THRESHOLD,
   resolveWorkEntryToolPresentation,
+  summarizeAdvisory,
   type ToolGroupSummaryKind,
   toolGroupAction,
 } from "@t3tools/client-runtime/work-log/presentation";
@@ -951,6 +953,134 @@ function WorkRowDetail(props: {
   );
 }
 
+function AdvisoryRow(props: { readonly row: ThreadFeedActivity }) {
+  const theme = useTheme();
+  const m = useMessages();
+  const { copyWorkRow } = useActions();
+  const [expanded, setExpanded] = useState(false);
+  const item = props.row.projectedItem.item;
+  if (
+    item.type !== "system_notice" ||
+    item.advisory === undefined ||
+    item.advisory.notes.length === 0
+  ) {
+    return null;
+  }
+  const summary = summarizeAdvisory(item.advisory, m);
+  const collapsible = summary.notes.length > ADVISORY_COLLAPSE_THRESHOLD;
+  const visibleNotes =
+    collapsible && !expanded ? summary.notes.slice(0, ADVISORY_COLLAPSE_THRESHOLD) : summary.notes;
+  const hiddenCount = summary.notes.length - visibleNotes.length;
+  const headingText = summary.headingParts.map((entry) => entry.label).join(" · ");
+  const severityColor = (severity: (typeof summary.notes)[number]["severity"]) =>
+    severity === "blocker"
+      ? theme.danger
+      : severity === "concern"
+        ? theme.warningForeground
+        : theme.iconSubtle;
+  const severityIcon = (severity: (typeof summary.notes)[number]["severity"]) =>
+    severity === "blocker"
+      ? ("exclamationmark.circle" as const)
+      : severity === "concern"
+        ? ("exclamationmark.triangle" as const)
+        : ("info.circle" as const);
+  const topColor = severityColor(summary.severity);
+  return (
+    <Pressable
+      onPress={() => {
+        if (collapsible) setExpanded((current) => !current);
+      }}
+      onLongPress={() => copyWorkRow({ row: props.row, fetchedItem: null, isRead: false })}
+      layout={{
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 8,
+        borderWidth: 1,
+      }}
+      style={{
+        background: theme.card,
+        cornerRadius: 12,
+        borderColor:
+          summary.severity === "blocker"
+            ? `${theme.danger}4D`
+            : summary.severity === "concern"
+              ? `${theme.warningForeground}4D`
+              : theme.border,
+      }}
+    >
+      <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Icon name={severityIcon(summary.severity)} size={13} color={topColor} />
+        <Text
+          fontSize={12}
+          fontWeight="medium"
+          color={
+            summary.severity === "nit" || summary.severity === "note" ? theme.foreground : topColor
+          }
+          layout={{ flex: 1 }}
+        >
+          {headingText}
+        </Text>
+        <Text fontSize={12} color={theme.muted}>
+          {summary.sourceLabel}
+        </Text>
+      </View>
+      {visibleNotes.map((entry, index) => {
+        const noteAdvisor =
+          summary.showPerNoteAdvisor && entry.advisor !== undefined && entry.advisor !== "default"
+            ? entry.advisor
+            : null;
+        return (
+          <View
+            key={entry.key}
+            layout={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: 6,
+              ...(index > 0 ? { paddingTop: 6, borderTopWidth: 1 } : {}),
+            }}
+            {...(index > 0 ? { style: { borderColor: theme.border } } : {})}
+          >
+            {summary.notes.length > 1 ? (
+              <View layout={{ paddingTop: 2 }}>
+                <Icon
+                  name={severityIcon(entry.severity)}
+                  size={12}
+                  color={severityColor(entry.severity)}
+                />
+              </View>
+            ) : null}
+            <View layout={{ flex: 1, gap: 2 }}>
+              {noteAdvisor !== null ? (
+                <Text fontSize={12} fontWeight="medium" color={theme.muted}>
+                  {noteAdvisor}
+                </Text>
+              ) : null}
+              <Text fontSize={14} color={theme.foreground}>
+                {entry.note}
+              </Text>
+            </View>
+          </View>
+        );
+      })}
+      {collapsible ? (
+        <Text fontSize={12} fontWeight="medium" color={theme.muted}>
+          {expanded
+            ? m(msg("Show fewer"))
+            : m(
+                msg`Show ${plural(
+                  { count: hiddenCount },
+                  {
+                    one: part`${{ count: hiddenCount }} more`,
+                    other: part`${{ count: hiddenCount }} more`,
+                  },
+                )}`,
+              )}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
 function ErrorRow(props: { readonly row: ThreadFeedActivity }) {
   const theme = useTheme();
   const m = useMessages();
@@ -1070,6 +1200,13 @@ const WorkRow = memo(function WorkRow(props: {
   const item = row.projectedItem.item;
   const mcpSignIn = useMcpSignIn(threadRef.environmentId, item);
   const openAgentThread = useOpenAgentThread();
+  if (
+    item.type === "system_notice" &&
+    item.advisory !== undefined &&
+    item.advisory.notes.length > 0
+  ) {
+    return <AdvisoryRow row={row} />;
+  }
   if (item.type === "error" && item.status === "failed") return <ErrorRow row={row} />;
   const tool = resolveWorkEntryToolPresentation(row.workEntry);
   // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.

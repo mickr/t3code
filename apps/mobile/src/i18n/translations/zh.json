@@ -12564,5 +12564,57 @@
     ]
   ],
   "172bd168010e1783": "没有匹配的语音模型。",
-  "15cf1e5f6faf65ee": "没有匹配的声音。"
+  "15cf1e5f6faf65ee": "没有匹配的声音。",
+  "c71cf520fca0ad2c": [
+    "再显示 ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 条"]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "阻塞项",
+  "37244fc49234a3b7": "关注点",
+  "0fbf8eac3a004215": "小建议",
+  "f9576ccdaf817b0c": "说明",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个阻塞项"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个关注点"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 条小建议"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 条说明"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "顾问",
+  "081f10ffebb1d624": ["来自 ", ["source"], " 的", ["heading"]]
 }

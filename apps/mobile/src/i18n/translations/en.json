@@ -13485,5 +13485,62 @@
     ]
   ],
   "172bd168010e1783": "No speech model matches.",
-  "15cf1e5f6faf65ee": "No voice matches."
+  "15cf1e5f6faf65ee": "No voice matches.",
+  "c71cf520fca0ad2c": [
+    "Show ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more"],
+        "other": [["count"], " more"]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Blocker",
+  "37244fc49234a3b7": "Concern",
+  "0fbf8eac3a004215": "Nit",
+  "f9576ccdaf817b0c": "Note",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " blocker"],
+        "other": [["count"], " blockers"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " concern"],
+        "other": [["count"], " concerns"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nit"],
+        "other": [["count"], " nits"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Advisor",
+  "081f10ffebb1d624": [["heading"], " from ", ["source"]]
 }
