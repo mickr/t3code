@@ -13891,5 +13891,62 @@
   "ee904ce2d9eb12e8": "Não foi possível carregar esta imagem.",
   "3b4425712658dc07": "Permita que o T3 Code adicione fotos nos Ajustes.",
   "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
-  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente."
+  "8aa9ad39cfb09049": "O relay está limitando as atualizações de atividade do agente deste ambiente.",
+  "c71cf520fca0ad2c": [
+    "Mostrar mais ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"]],
+        "other": [["count"]]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Bloqueador",
+  "37244fc49234a3b7": "Atenção",
+  "0fbf8eac3a004215": "Detalhe",
+  "f9576ccdaf817b0c": "Nota",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bloqueador"],
+        "other": [["count"], " bloqueadores"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ponto de atenção"],
+        "other": [["count"], " pontos de atenção"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " detalhe"],
+        "other": [["count"], " detalhes"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nota"],
+        "other": [["count"], " notas"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Consultor",
+  "081f10ffebb1d624": [["heading"], " de ", ["source"]]
 }

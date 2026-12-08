@@ -22756,5 +22756,51 @@
   "15fc58319021061a": "open in menu app command add editor file type extension markdown",
   "7868e3773cbd17c0": "Apps and commands to add to the Open in menu. The path being opened is added to the end of the command. An editor with file extensions opens those files, links in chat included, and is offered for them only.",
   "f95dc9844b0f36fa": "Choose app…",
-  "ce9baabdc0a2310e": "Add command"
+  "ce9baabdc0a2310e": "Add command",
+  "ad9126a758fb2372": "Blocker",
+  "37244fc49234a3b7": "Concern",
+  "0fbf8eac3a004215": "Nit",
+  "f9576ccdaf817b0c": "Note",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " blocker"],
+        "other": [["count"], " blockers"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " concern"],
+        "other": [["count"], " concerns"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nit"],
+        "other": [["count"], " nits"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Advisor",
+  "c71cf520fca0ad2c": [
+    "Show ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more"],
+        "other": [["count"], " more"]
+      }
+    ]
+  ]
 }

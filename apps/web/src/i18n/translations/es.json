@@ -23042,5 +23042,51 @@
   "15fc58319021061a": "abrir en menú app comando añadir editor tipo de archivo extensión markdown",
   "7868e3773cbd17c0": "Apps y comandos que se añaden al menú Abrir en. La ruta que se abre se añade al final del comando. Un editor con extensiones de archivo abre esos archivos, incluidos los enlaces del chat, y solo se ofrece para ellos.",
   "f95dc9844b0f36fa": "Elegir app…",
-  "ce9baabdc0a2310e": "Añadir comando"
+  "ce9baabdc0a2310e": "Añadir comando",
+  "ad9126a758fb2372": "Bloqueador",
+  "37244fc49234a3b7": "Inquietud",
+  "0fbf8eac3a004215": "Detalle",
+  "f9576ccdaf817b0c": "Nota",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bloqueador"],
+        "other": [["count"], " bloqueadores"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inquietud"],
+        "other": [["count"], " inquietudes"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " detalle"],
+        "other": [["count"], " detalles"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Asesor",
+  "c71cf520fca0ad2c": [
+    "Mostrar ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " más"],
+        "other": [["count"], " más"]
+      }
+    ]
+  ]
 }

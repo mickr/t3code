@@ -13948,5 +13948,62 @@
   "ee904ce2d9eb12e8": "Impossible de charger cette image.",
   "3b4425712658dc07": "Autorisez T3 Code à ajouter des photos dans Réglages.",
   "9cbfb8fc9be6b579": ["Suivi des demandes de fusion ", ["references"]],
-  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement."
+  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement.",
+  "c71cf520fca0ad2c": [
+    "Afficher ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " de plus"],
+        "other": [["count"], " de plus"]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Bloquant",
+  "37244fc49234a3b7": "Point d'attention",
+  "0fbf8eac3a004215": "Détail",
+  "f9576ccdaf817b0c": "Note",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bloquant"],
+        "other": [["count"], " bloquants"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " point d'attention"],
+        "other": [["count"], " points d'attention"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " détail"],
+        "other": [["count"], " détails"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Conseiller",
+  "081f10ffebb1d624": [["heading"], " de ", ["source"]]
 }

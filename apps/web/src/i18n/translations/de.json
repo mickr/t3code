@@ -23117,5 +23117,50 @@
   "15fc58319021061a": "öffnen in menü app befehl editor hinzufügen dateityp endung markdown",
   "7868e3773cbd17c0": "Apps und Befehle, die im Menü „Öffnen in“ erscheinen. Der zu öffnende Pfad wird an das Ende des Befehls angehängt. Ein Editor mit Dateiendungen öffnet diese Dateien, auch Links im Chat, und wird nur für sie angeboten.",
   "f95dc9844b0f36fa": "App auswählen…",
-  "ce9baabdc0a2310e": "Befehl hinzufügen"
+  "ce9baabdc0a2310e": "Befehl hinzufügen",
+  "ad9126a758fb2372": "Blocker",
+  "37244fc49234a3b7": "Hinweis",
+  "0fbf8eac3a004215": "Kleinigkeit",
+  "f9576ccdaf817b0c": "Notiz",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Blocker"],
+        "other": [["count"], " Blocker"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Hinweis"],
+        "other": [["count"], " Hinweise"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Kleinigkeit"],
+        "other": [["count"], " Kleinigkeiten"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Berater",
+  "c71cf520fca0ad2c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weitere anzeigen"],
+        "other": [["count"], " weitere anzeigen"]
+      }
+    ]
+  ]
 }

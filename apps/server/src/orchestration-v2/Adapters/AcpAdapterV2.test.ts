@@ -4332,6 +4332,117 @@ describe("AcpAdapterV2", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect(
+    "projects external session notices mid-turn and post-turn as session-scoped items",
+    () =>
+      Effect.gen(function* () {
+        const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const selfInvocation = yield* resolveSelfInvocation();
+        const mockAgentPath = yield* bundledMockAgentPath;
+        const instanceId = ProviderInstanceId.make("acp-test-external-notice");
+        const emitReady = yield* Deferred.make<
+          (notice: {
+            readonly id: string;
+            readonly level: "info" | "warning" | "error";
+            readonly title: string;
+            readonly message: string;
+            readonly advisory?: {
+              readonly notes: ReadonlyArray<{
+                readonly note: string;
+                readonly severity?: "blocker" | "concern" | "nit" | "note";
+                readonly advisor?: string;
+              }>;
+            };
+          }) => Effect.Effect<void>
+        >();
+        const adapter = yield* makeAcpAdapterV2({
+          instanceId,
+          flavor: {
+            driver: ACP_TEST_DRIVER,
+            capabilities: AcpProviderCapabilitiesV2,
+            makeRuntime: makeMockRuntime({
+              childProcessSpawner,
+              mockAgentPath,
+            }),
+            watchSessionNotices: ({ emit }) =>
+              Deferred.succeed(emitReady, emit).pipe(Effect.andThen(Effect.never)),
+          },
+          selfInvocation,
+        });
+        const threadId = ThreadId.make("thread-acp-external-notice");
+        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: process.cwd(),
+        });
+        const modelSelection = { instanceId, model: "default" } as const;
+        const runtime = yield* adapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make("provider-session-acp-external-notice"),
+          modelSelection,
+          runtimePolicy,
+        });
+        const providerThread = yield* runtime.ensureThread({
+          threadId,
+          modelSelection,
+          runtimePolicy,
+        });
+        const emitExternal = yield* Deferred.await(emitReady);
+        const now = yield* DateTime.now;
+        const turnInput = makeTurnInput({
+          threadId,
+          providerThread,
+          instanceId,
+          runtimePolicy,
+          now,
+          ordinal: 1,
+        });
+        const postTurnReceived = yield* Deferred.make<ProviderAdapter.ProviderAdapterV2Event>();
+        const collected: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+        const turnCompleted = yield* Deferred.make<void>();
+        yield* runtime.events.pipe(
+          Stream.runForEach((event) =>
+            Effect.sync(() => {
+              collected.push(event);
+              if (event.type === "turn.terminal") {
+                Deferred.doneUnsafe(turnCompleted, Effect.void);
+              }
+              if (
+                event.type === "turn_item.updated" &&
+                event.turnItem.type === "system_notice" &&
+                event.turnItem.nativeItemRef?.nativeId?.endsWith(":adv-post")
+              ) {
+                Deferred.doneUnsafe(postTurnReceived, Effect.succeed(event));
+              }
+            }),
+          ),
+          Effect.forkScoped,
+        );
+        yield* runtime.startTurn(turnInput);
+        yield* Deferred.await(turnCompleted);
+        yield* emitExternal({
+          id: "adv-post",
+          level: "warning",
+          title: "Advisor · Concern",
+          message: "Check lock expiry before merging.",
+          advisory: {
+            notes: [{ note: "Check lock expiry before merging.", severity: "concern" }],
+          },
+        });
+        const postEvent = yield* Deferred.await(postTurnReceived);
+        assert.equal(postEvent.type, "turn_item.updated");
+        if (postEvent.type !== "turn_item.updated") return;
+        assert.equal(postEvent.sessionScoped, true);
+        assert.equal(postEvent.turnItem.type, "system_notice");
+        if (postEvent.turnItem.type !== "system_notice") return;
+        assert.equal(postEvent.turnItem.runId, turnInput.runId);
+        assert.equal(postEvent.turnItem.level, "warning");
+        assert.deepEqual(postEvent.turnItem.advisory, {
+          notes: [{ note: "Check lock expiry before merging.", severity: "concern" }],
+        });
+      }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("projects ACP v2 fidelity updates into first-class orchestration items", () =>
     Effect.gen(function* () {
       const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;

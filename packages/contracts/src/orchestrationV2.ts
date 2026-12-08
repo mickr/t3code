@@ -1896,6 +1896,27 @@ const OrchestrationV2McpSignIn = Schema.Struct({
   requested: Schema.optionalKey(Schema.Literal(true)),
 });
 
+export const OrchestrationV2AdvisorySeverity = Schema.Literals([
+  "blocker",
+  "concern",
+  "nit",
+  "note",
+]);
+export type OrchestrationV2AdvisorySeverity = typeof OrchestrationV2AdvisorySeverity.Type;
+
+export const OrchestrationV2AdvisoryNote = Schema.Struct({
+  note: Schema.String,
+  severity: Schema.optional(OrchestrationV2AdvisorySeverity),
+  advisor: Schema.optional(Schema.String),
+});
+export type OrchestrationV2AdvisoryNote = typeof OrchestrationV2AdvisoryNote.Type;
+
+/** Structured review notes attached to a system notice by a provider's advisor runtime. */
+export const OrchestrationV2Advisory = Schema.Struct({
+  notes: Schema.Array(OrchestrationV2AdvisoryNote),
+});
+export type OrchestrationV2Advisory = typeof OrchestrationV2Advisory.Type;
+
 /** A same-harness model or effort change that took effect with this message. */
 export const OrchestrationV2ModelSwitch = Schema.Struct({
   from: ModelSelection,
@@ -2206,6 +2227,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    advisory: Schema.optional(OrchestrationV2Advisory),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,

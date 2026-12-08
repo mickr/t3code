@@ -13941,5 +13941,61 @@
   "ee904ce2d9eb12e8": "Dieses Bild konnte nicht geladen werden.",
   "3b4425712658dc07": "Erlaube T3 Code in den Einstellungen, Fotos hinzuzufügen.",
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
-  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung."
+  "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
+  "c71cf520fca0ad2c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " weitere anzeigen"],
+        "other": [["count"], " weitere anzeigen"]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Blocker",
+  "37244fc49234a3b7": "Hinweis",
+  "0fbf8eac3a004215": "Kleinigkeit",
+  "f9576ccdaf817b0c": "Notiz",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Blocker"],
+        "other": [["count"], " Blocker"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Hinweis"],
+        "other": [["count"], " Hinweise"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Kleinigkeit"],
+        "other": [["count"], " Kleinigkeiten"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Notiz"],
+        "other": [["count"], " Notizen"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Berater",
+  "081f10ffebb1d624": [["heading"], " von ", ["source"]]
 }

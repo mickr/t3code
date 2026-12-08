@@ -42,6 +42,7 @@ import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
 import { useMcpServerIcon } from "./McpServerIconsContext";
+import { AdvisoryCard } from "./AdvisoryCard";
 import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
 import {
@@ -459,6 +460,19 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
   const notice = workEntry.structuredPayload;
+  if (
+    notice?.type === "system_notice" &&
+    notice.advisory !== undefined &&
+    notice.advisory.notes.length > 0
+  ) {
+    return (
+      <AdvisoryCard
+        advisory={notice.advisory}
+        createdAt={workEntry.createdAt}
+        visibility={workEntry.projectedItem?.visibility}
+      />
+    );
+  }
   // The sign-in that finishes a server an agent added for the user; other notices stay rows.
   if (
     notice?.type === "system_notice" &&
