@@ -102,7 +102,13 @@ function NoticeShell(props: {
     <Pressable
       onPress={props.onPress}
       onLongPress={props.onCopy}
-      layout={{ paddingHorizontal: 12, paddingVertical: 10, gap: 8, borderWidth: 1 }}
+      layout={{
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 8,
+        borderWidth: 1,
+        marginBottom: 4,
+      }}
       style={{ background: theme.card, cornerRadius: 12, borderColor: theme.border }}
     >
       <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>

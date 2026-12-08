@@ -107,7 +107,7 @@ function NoticeCardShell(
       accessibilityHint={gt`Long press to copy.`}
       onLongPress={props.onCopy}
     >
-      <View className="min-w-0 flex-1 gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
+      <View className="mb-1 min-w-0 flex-1 gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
         <View className="flex-row flex-wrap items-center gap-1.5">
           <WorkLogIconSlot>{props.icon}</WorkLogIconSlot>
           <Text className="min-w-0 shrink font-t3-medium text-xs text-foreground">
