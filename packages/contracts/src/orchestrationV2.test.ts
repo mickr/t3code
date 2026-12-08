@@ -412,6 +412,37 @@ describe("orchestration V2 contracts", () => {
     expect(runtimeThread.contextUsage).toBeNull();
     expect(runtimeThread.nativeMetadata).toBeNull();
   });
+
+  it("stores a system notice's card, so cards survive the projection", () => {
+    const card = {
+      kind: "background_jobs",
+      jobs: [{ id: "bg_1", jobType: "bash", status: "failed", label: "vp test", exitCode: 1 }],
+      output: "1 failed",
+    } as const;
+    const stored = {
+      id: "notice",
+      threadId: "thread",
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed",
+      title: "Background job failed",
+      startedAt: null,
+      completedAt: null,
+      updatedAt: "2026-12-08T00:00:00.000Z",
+      type: "system_notice",
+      message: "vp test: failed",
+      level: "warning",
+      card,
+    };
+    const item = decodeOrchestrationV2TurnItemJson(stored);
+    expect(item.type === "system_notice" ? item.card : undefined).toEqual(card);
+    expect(encodeOrchestrationV2TurnItemJson(item)).toMatchObject({ card });
+  });
 });
 
 describe("background work kinds from older or newer servers", () => {
