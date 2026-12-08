@@ -35,8 +35,10 @@ import {
 
 type NetworkInterfacesMap = ReturnType<typeof NodeOS.networkInterfaces>;
 
-// Stay below the config discovery timeout so slow Tailscale drops only the tailnet name.
-const TAILSCALE_ENDPOINT_TIMEOUT = Duration.seconds(3);
+// Each bounded on its own, together below the 5 s config discovery timeout: a Serve URL that
+// never answers drops only itself, never the name `tailscale status` already gave.
+const TAILSCALE_STATUS_TIMEOUT = Duration.seconds(3);
+const TAILSCALE_SERVE_PROBE_TIMEOUT = Duration.millis(1_500);
 
 export class DirectEndpoints extends Context.Service<
   DirectEndpoints,
@@ -187,6 +189,9 @@ export const make = Effect.gen(function* () {
   yield* Effect.forkDetach(onCloudVm);
 
   const servedEndpoint = yield* Ref.make<Option.Option<string>>(Option.none());
+  // Offered over plain http beside the tailnet IPs: a peer link accepts a `.ts.net` name over
+  // http, since Tailscale encrypts the hop, but not a 100.x address, which could be carrier NAT.
+  const tailnetName = yield* Ref.make<Option.Option<string>>(Option.none());
   let boundCaptureSeq = 0;
   let latestBoundCapture: {
     readonly seq: number;
@@ -216,33 +221,57 @@ export const make = Effect.gen(function* () {
       latestBoundCapture !== null && captureSeq < latestBoundCapture.seq
         ? latestBoundCapture.endpoints
         : (latestBoundCapture = { seq: captureSeq, endpoints: bound }).endpoints;
-    return Option.isSome(servedUrl)
-      ? [...endpoints, { kind: "tailnet" as const, httpBaseUrl: servedUrl.value }]
-      : endpoints;
+    const named = Option.filter(yield* Ref.get(tailnetName), () =>
+      endpoints.some((endpoint) => endpoint.kind === "tailnet"),
+    );
+    return [
+      ...endpoints,
+      ...Option.toArray(named).map((name) => ({
+        kind: "tailnet" as const,
+        httpBaseUrl: `http://${name}:${config.port}/`,
+      })),
+      ...Option.toArray(servedUrl).map((httpBaseUrl) => ({
+        kind: "tailnet" as const,
+        httpBaseUrl,
+      })),
+    ];
   });
 
   const resolve = Effect.gen(function* () {
-    // Serve setup can fail without stopping startup; advertise only after it answers as this server.
-    if (config.tailscaleServeEnabled) {
-      const servedUrl = yield* readTailscaleStatus.pipe(
-        Effect.map((status) => status.magicDnsName),
-        Effect.flatMap((magicDnsName) => {
-          if (magicDnsName === null) return Effect.succeed(null);
-          const httpBaseUrl = buildTailscaleHttpsBaseUrl({
-            magicDnsName,
-            servePort: config.tailscaleServePort,
-          });
-          return probeTailscaleHttpsEndpoint({ baseUrl: httpBaseUrl, environmentId }).pipe(
-            Effect.map((reachable) => (reachable ? httpBaseUrl : null)),
-          );
-        }),
-        Effect.timeoutOption(TAILSCALE_ENDPOINT_TIMEOUT),
+    const onTailnet =
+      !isLoopbackHost(config.host) &&
+      Object.entries(NodeOS.networkInterfaces()).some(([name, entries = []]) =>
+        isTailscaleInterface(name, entries),
+      );
+    if (config.tailscaleServeEnabled || onTailnet) {
+      const magicDnsName = yield* readTailscaleStatus.pipe(
+        Effect.map((status) => (status.running === false ? null : status.magicDnsName)),
+        Effect.timeoutOption(TAILSCALE_STATUS_TIMEOUT),
         Effect.map(Option.flatMap(Option.fromNullishOr)),
         Effect.orElseSucceed(() => Option.none<string>()),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-        Effect.provideService(HttpClient.HttpClient, httpClient),
       );
-      yield* Ref.set(servedEndpoint, servedUrl);
+      yield* Ref.set(tailnetName, magicDnsName);
+      if (config.tailscaleServeEnabled) {
+        // Serve setup can fail without stopping startup; advertise only after it answers as this server.
+        const servedUrl = yield* Option.match(magicDnsName, {
+          onNone: () => Effect.succeed(Option.none<string>()),
+          onSome: (name) => {
+            const httpBaseUrl = buildTailscaleHttpsBaseUrl({
+              magicDnsName: name,
+              servePort: config.tailscaleServePort,
+            });
+            return probeTailscaleHttpsEndpoint({ baseUrl: httpBaseUrl, environmentId }).pipe(
+              Effect.timeoutOption(TAILSCALE_SERVE_PROBE_TIMEOUT),
+              Effect.map(Option.filter(Boolean)),
+              Effect.map(Option.as(httpBaseUrl)),
+              Effect.orElseSucceed(() => Option.none<string>()),
+              Effect.provideService(HttpClient.HttpClient, httpClient),
+            );
+          },
+        });
+        yield* Ref.set(servedEndpoint, servedUrl);
+      }
     }
     return yield* resolveAvailable();
   });

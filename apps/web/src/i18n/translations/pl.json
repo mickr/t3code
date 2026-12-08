@@ -17738,7 +17738,7 @@
   "0d67a123a8dd869d": "Skopiuj diagnostykę",
   "6d8afa770f773281": "Dodaj trasę bezpośrednią",
   "cc02b788b6488cf4": "Włącz dostęp do sieci, aby wykryć Tailscale.",
-  "0c2a66276421595f": "Uruchom Tailscale, aby skonfigurować dostęp HTTPS przez MagicDNS.",
+  "8473e8d7508b56a2": "T3 Code nie może odczytać Tailscale na tym komputerze. Sprawdź, czy jest zainstalowany, uruchomiony i zalogowany.",
   "7435b85fbb6eabfe": ["Pobieranie aktualizacji ", ["version"]],
   "ebe3d7c09c1fc470": ["Pobrano aktualizację ", ["version"]],
   "44493efcb69fb407": ["Dostępna aktualizacja ", ["version"]],

@@ -15179,7 +15179,7 @@
   "0d67a123a8dd869d": "复制诊断信息",
   "6d8afa770f773281": "添加直连线路",
   "cc02b788b6488cf4": "开启网络访问后即可检测 Tailscale。",
-  "0c2a66276421595f": "启动 Tailscale，通过 MagicDNS 设置 HTTPS 访问。",
+  "8473e8d7508b56a2": "T3 Code 无法读取此设备上的 Tailscale。请检查它是否已安装、正在运行并已登录。",
   "7435b85fbb6eabfe": ["正在下载更新 ", ["version"]],
   "ebe3d7c09c1fc470": ["已下载更新 ", ["version"]],
   "44493efcb69fb407": ["有可用更新 ", ["version"]],

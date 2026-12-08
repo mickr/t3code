@@ -29,14 +29,31 @@ const TAILSCALE_KILL_GRACE = Duration.millis(500);
 const TAILSCALE_SERVE_TIMEOUT = Duration.seconds(10);
 const TAILSCALE_PROBE_TIMEOUT = Duration.millis(2_500);
 
-const tailscaleCommandForPlatform = (platform: NodeJS.Platform): "tailscale" | "tailscale.exe" =>
-  platform === "win32" ? "tailscale.exe" : "tailscale";
+/**
+ * The macOS app's own CLI. `tailscale` on PATH can be absent there, or unreachable: a PATH
+ * directory the user cannot read fails the lookup with EACCES before reaching any other.
+ */
+const MACOS_APP_TAILSCALE = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
+
+const TailscaleExecutable = Schema.Literals(["tailscale", "tailscale.exe", MACOS_APP_TAILSCALE]);
+type TailscaleExecutable = typeof TailscaleExecutable.Type;
+
+/** Tried in order until one starts. */
+const tailscaleExecutablesForPlatform = (
+  platform: NodeJS.Platform,
+): readonly [TailscaleExecutable, ...TailscaleExecutable[]] =>
+  platform === "win32"
+    ? ["tailscale.exe"]
+    : platform === "darwin"
+      ? ["tailscale", MACOS_APP_TAILSCALE]
+      : ["tailscale"];
 
 const TailscaleCommandContext = {
-  executable: Schema.Literals(["tailscale", "tailscale.exe"]),
+  executable: TailscaleExecutable,
   subcommand: Schema.Literals(["status", "serve", "debug"]),
   argumentCount: Schema.Number,
 };
+type TailscaleCommandContext = Schema.Struct<typeof TailscaleCommandContext>["Type"];
 
 /**
  * Failure kinds we can name without quoting the CLI. Anything unrecognized
@@ -152,6 +169,9 @@ const TailscaleStatusSelf = Schema.Struct({
 const TailscaleStatusJson = Schema.Struct({
   BackendState: Schema.optional(Schema.Unknown),
   Self: Schema.optional(TailscaleStatusSelf),
+  CurrentTailnet: Schema.optional(
+    Schema.Struct({ MagicDNSEnabled: Schema.optional(Schema.Unknown) }),
+  ),
 });
 
 export type TailscaleStatusJson = typeof TailscaleStatusJson.Type;
@@ -185,9 +205,10 @@ const collectStderr = collectStdout;
 
 const decodeTailscaleStatusJson = Schema.decodeEffect(Schema.fromJsonString(TailscaleStatusJson));
 
+/** Null when MagicDNS is off: other machines cannot resolve the name then. */
 function normalizeMagicDnsName(status: TailscaleStatusJson): string | null {
   const dnsName = status.Self?.DNSName;
-  if (typeof dnsName !== "string") {
+  if (typeof dnsName !== "string" || status.CurrentTailnet?.MagicDNSEnabled === false) {
     return null;
   }
 
@@ -242,31 +263,58 @@ export const parseTailscaleStatus = (
     }),
   );
 
+/** Starts the first of the platform's executables that spawns. */
+const spawnTailscale = (input: {
+  readonly spawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
+  readonly platform: NodeJS.Platform;
+  readonly subcommand: TailscaleCommandContext["subcommand"];
+  readonly args: readonly string[];
+}) => {
+  const spawnWith = (executable: TailscaleExecutable) => {
+    const context: TailscaleCommandContext = {
+      executable,
+      subcommand: input.subcommand,
+      argumentCount: input.args.length,
+    };
+    return input.spawner
+      .spawn(
+        ChildProcess.make(executable, [...input.args], { forceKillAfter: TAILSCALE_KILL_GRACE }),
+      )
+      .pipe(
+        Effect.mapError((cause) => new TailscaleCommandSpawnError({ ...context, cause })),
+        // Spawning can also fail as a defect rather than a typed error - a
+        // non-directory entry on PATH makes node throw ENOTDIR synchronously.
+        // `mapError` never sees that, so it would escape as an uncaught error.
+        Effect.catchDefect((cause) =>
+          Effect.fail(new TailscaleCommandSpawnError({ ...context, cause })),
+        ),
+        Effect.map((child) => ({ child, context })),
+      );
+  };
+  const [first, ...fallbacks] = tailscaleExecutablesForPlatform(input.platform);
+  return fallbacks.reduce(
+    (attempt, executable) =>
+      attempt.pipe(Effect.catchTags({ TailscaleCommandSpawnError: () => spawnWith(executable) })),
+    spawnWith(first),
+  );
+};
+
 const readTailscaleOutput = Effect.fn("tailscale.readTailscaleOutput")(function* (
   subcommand: "status" | "serve" | "debug",
   args: readonly string[],
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const hostPlatform = yield* HostProcess.Platform;
-  const executable = tailscaleCommandForPlatform(hostPlatform);
-  const commandContext = {
-    executable,
+  const platform = yield* HostProcess.Platform;
+  // The executable that ran, once one has; a timeout names it.
+  let commandContext: TailscaleCommandContext = {
+    executable: tailscaleExecutablesForPlatform(platform)[0],
     subcommand,
     argumentCount: args.length,
   };
-  const command = ChildProcess.make(executable, [...args], {
-    forceKillAfter: TAILSCALE_KILL_GRACE,
-  });
   return yield* Effect.gen(function* () {
-    const child = yield* spawner.spawn(command).pipe(
-      Effect.mapError((cause) => new TailscaleCommandSpawnError({ ...commandContext, cause })),
-      // Spawning can also fail as a defect rather than a typed error - a
-      // non-directory entry on PATH makes node throw ENOTDIR synchronously.
-      // `mapError` never sees that, so it would escape as an uncaught error.
-      Effect.catchDefect((cause) =>
-        Effect.fail(new TailscaleCommandSpawnError({ ...commandContext, cause })),
-      ),
-    );
+    const spawned = yield* spawnTailscale({ spawner, platform, subcommand, args });
+    commandContext = spawned.context;
+    const child = spawned.child;
     const [stdout, stderr, exitCode] = yield* Effect.all(
       [
         collectStdout(child.stdout),
@@ -401,23 +449,17 @@ const runTailscaleCommand = Effect.fn("tailscale.runTailscaleCommand")(function*
   timeoutInput: Duration.Input,
 ): Effect.fn.Return<void, TailscaleCommandError, ChildProcessSpawner.ChildProcessSpawner> {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const hostPlatform = yield* HostProcess.Platform;
-  const executable = tailscaleCommandForPlatform(hostPlatform);
-  const commandContext = {
-    executable,
-    subcommand: "serve" as const,
+  const platform = yield* HostProcess.Platform;
+  let commandContext: TailscaleCommandContext = {
+    executable: tailscaleExecutablesForPlatform(platform)[0],
+    subcommand: "serve",
     argumentCount: args.length,
   };
   const timeout = Duration.fromInputUnsafe(timeoutInput);
   return yield* Effect.gen(function* () {
-    const child = yield* spawner
-      .spawn(ChildProcess.make(executable, args, { forceKillAfter: TAILSCALE_KILL_GRACE }))
-      .pipe(
-        Effect.mapError((cause) => new TailscaleCommandSpawnError({ ...commandContext, cause })),
-        Effect.catchDefect((cause) =>
-          Effect.fail(new TailscaleCommandSpawnError({ ...commandContext, cause })),
-        ),
-      );
+    const spawned = yield* spawnTailscale({ spawner, platform, subcommand: "serve", args });
+    commandContext = spawned.context;
+    const child = spawned.child;
     // An unread stdout pipe fills on a long success summary and blocks the child before it exits.
     const [, stderr, exitCode] = yield* Effect.all(
       [

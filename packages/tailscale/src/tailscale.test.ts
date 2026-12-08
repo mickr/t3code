@@ -270,6 +270,40 @@ describe("tailscale", () => {
     }),
   );
 
+  it.effect("names no MagicDNS host when the tailnet has MagicDNS off", () =>
+    Effect.gen(function* () {
+      const status = yield* parseTailscaleStatus(
+        `{"CurrentTailnet":{"MagicDNSEnabled":false},"Self":{"DNSName":"desktop.tail.ts.net."}}`,
+      );
+      assert.isNull(status.magicDnsName);
+    }),
+  );
+
+  // The CLI on PATH fails with EACCES when a PATH directory is unreadable, as on a Mac
+  // whose /usr/local/bin is root-only. The app's own CLI still answers.
+  it.effect("reads status through the macOS app's CLI when the one on PATH cannot start", () => {
+    const ran: Array<string> = [];
+    const layer = Layer.merge(
+      Layer.succeed(
+        ChildProcessSpawner.ChildProcessSpawner,
+        ChildProcessSpawner.make((command) => {
+          const executable = (command as unknown as { readonly command: string }).command;
+          ran.push(executable);
+          return executable === "tailscale"
+            ? Effect.die(new Error("spawn tailscale EACCES"))
+            : Effect.succeed(mockHandle({ stdout: tailscaleStatusJson }));
+        }),
+      ),
+      Layer.succeed(HostProcess.Platform, "darwin"),
+    );
+
+    return Effect.gen(function* () {
+      const status = yield* readTailscaleStatus.pipe(Effect.provide(layer));
+      assert.equal(status.magicDnsName, "desktop.tail.ts.net");
+      assert.deepEqual(ran, ["tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"]);
+    });
+  });
+
   it.effect("reads the HTTPS serve capability from the status capability map", () =>
     Effect.gen(function* () {
       const enabled = yield* parseTailscaleStatus(

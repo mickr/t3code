@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EnvironmentId } from "@t3tools/contracts";
 import { it as effectIt } from "@effect/vitest";
 import type * as NodeOS from "node:os";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -12,6 +13,7 @@ import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -187,27 +189,31 @@ const TAILSCALE_STATUS_JSON = JSON.stringify({
   Self: { DNSName: "bb-1.tail1234.ts.net.", TailscaleIPs: ["100.64.1.2"] },
 });
 
-const layerTailscaleUp = Layer.succeed(
-  ChildProcessSpawner.ChildProcessSpawner,
-  ChildProcessSpawner.make(() =>
-    Effect.succeed(
-      ChildProcessSpawner.makeHandle({
-        pid: ChildProcessSpawner.ProcessId(1),
-        exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-        exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
-        isRunning: Effect.succeed(false),
-        kill: () => Effect.void,
-        unref: Effect.succeed(Effect.void),
-        stdin: Sink.drain,
-        stdout: Stream.make(new TextEncoder().encode(TAILSCALE_STATUS_JSON)),
-        stderr: Stream.empty,
-        all: Stream.empty,
-        getInputFd: () => Sink.drain,
-        getOutputFd: () => Stream.empty,
-      }),
+const layerTailscaleStatus = (beforeAnswer: Effect.Effect<void> = Effect.void) =>
+  Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make(() =>
+      beforeAnswer.pipe(
+        Effect.as(
+          ChildProcessSpawner.makeHandle({
+            pid: ChildProcessSpawner.ProcessId(1),
+            exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+            exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
+            isRunning: Effect.succeed(false),
+            kill: () => Effect.void,
+            unref: Effect.succeed(Effect.void),
+            stdin: Sink.drain,
+            stdout: Stream.make(new TextEncoder().encode(TAILSCALE_STATUS_JSON)),
+            stderr: Stream.empty,
+            all: Stream.empty,
+            getInputFd: () => Sink.drain,
+            getOutputFd: () => Stream.empty,
+          }),
+        ),
+      ),
     ),
-  ),
-);
+  );
+const layerTailscaleUp = layerTailscaleStatus();
 
 const T3_DESCRIPTOR_BODY = JSON.stringify({
   environmentId: "serve-test",
@@ -223,14 +229,14 @@ const serveProbeResponse = (request: HttpClientRequest.HttpClientRequest, status
     new Response(status === 200 ? T3_DESCRIPTOR_BODY : null, { status }),
   );
 
-const layerServeConfig = (host = "127.0.0.1") =>
+const layerServeConfig = (host = "127.0.0.1", tailscaleServeEnabled = true) =>
   Layer.effect(
     ServerConfig.ServerConfig,
     Effect.map(ServerConfig.ServerConfig, (config) => ({
       ...config,
       host,
       port: 3773,
-      tailscaleServeEnabled: true,
+      tailscaleServeEnabled,
       tailscaleServePort: 443,
     })),
   ).pipe(
@@ -404,6 +410,96 @@ describe("DirectEndpoints Tailscale Serve", () => {
 
         yield* Deferred.succeed(finishOlderResolveBridge, undefined);
         expect(yield* Fiber.join(olderResolve)).toEqual(expectedThird);
+      }),
+  );
+});
+
+describe("DirectEndpoints tailnet name", () => {
+  const resolveOnTailnet = (
+    host: string,
+    serve: { readonly enabled: boolean; readonly probe: HttpClient.HttpClient },
+    tailscale = layerTailscaleUp,
+  ) =>
+    Effect.gen(function* () {
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          mockedNetworkInterfaces = () => INTERFACES;
+        }),
+        () =>
+          Effect.sync(() => {
+            mockedNetworkInterfaces = undefined;
+          }),
+      );
+      const service = yield* DirectEndpoints.make.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            layerServeConfig(host, serve.enabled),
+            Layer.succeed(HostProcess.Platform, "linux"),
+            Layer.succeed(
+              FileSystem.FileSystem,
+              FileSystem.makeNoop({ exists: () => Effect.succeed(false) }),
+            ),
+            tailscale,
+            Layer.succeed(HttpClient.HttpClient, serve.probe),
+          ),
+        ),
+      );
+      return yield* service.resolve();
+    });
+  const serveOff = {
+    enabled: false,
+    probe: HttpClient.make(() => Effect.die("Serve is off: nothing may probe it")),
+  };
+
+  // A peer link takes plain http to a `.ts.net` name but not to a 100.x address, so this
+  // name is what lets another machine link to this one without Tailscale Serve.
+  effectIt.effect("offers the MagicDNS name over http only while listening on the tailnet", () =>
+    Effect.gen(function* () {
+      expect(yield* resolveOnTailnet("0.0.0.0", serveOff)).toEqual([
+        { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+        { kind: "tailnet", httpBaseUrl: "http://100.101.102.103:3773/" },
+        { kind: "tailnet", httpBaseUrl: "http://bb-1.tail1234.ts.net:3773/" },
+      ]);
+      expect(yield* resolveOnTailnet("192.168.1.10", serveOff)).toEqual([
+        { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+      ]);
+      expect(yield* resolveOnTailnet("127.0.0.1", serveOff)).toEqual([]);
+    }),
+  );
+
+  // `tailscale status` takes 1.8-2.6 s on Windows; with Serve's probe under the same limit,
+  // a slow status plus a hung probe ran out the clock and lost the name with the Serve URL.
+  effectIt.effect(
+    "keeps the MagicDNS name when status is slow and the Serve URL never answers",
+    () =>
+      Effect.gen(function* () {
+        const statusStarted = yield* Deferred.make<void>();
+        const probeStarted = yield* Deferred.make<void>();
+        const resolving = yield* Effect.forkScoped(
+          resolveOnTailnet(
+            "0.0.0.0",
+            {
+              enabled: true,
+              probe: HttpClient.make(() =>
+                Deferred.succeed(probeStarted, undefined).pipe(Effect.andThen(Effect.never)),
+              ),
+            },
+            layerTailscaleStatus(
+              Deferred.succeed(statusStarted, undefined).pipe(
+                Effect.andThen(Effect.sleep(Duration.seconds(1))),
+              ),
+            ),
+          ),
+        );
+        yield* Deferred.await(statusStarted);
+        yield* TestClock.adjust(Duration.seconds(1));
+        yield* Deferred.await(probeStarted);
+        yield* TestClock.adjust(Duration.seconds(5));
+        expect(yield* Fiber.join(resolving)).toEqual([
+          { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+          { kind: "tailnet", httpBaseUrl: "http://100.101.102.103:3773/" },
+          { kind: "tailnet", httpBaseUrl: "http://bb-1.tail1234.ts.net:3773/" },
+        ]);
       }),
   );
 });
