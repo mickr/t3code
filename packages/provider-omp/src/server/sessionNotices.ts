@@ -5,10 +5,15 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import type {
-  OrchestrationV2Advisory,
-  OrchestrationV2AdvisoryNote,
-  OrchestrationV2AdvisorySeverity,
+import {
+  OrchestrationV2BackgroundJob,
+  type OrchestrationV2AdvisoryNote,
+  type OrchestrationV2AdvisorySeverity,
+  OrchestrationV2JobOutputReport,
+  OrchestrationV2LateDiagnosticsFile,
+  type OrchestrationV2NoticeCard,
+  OrchestrationV2ProcessExit,
+  OrchestrationV2SkillLoadedCard,
 } from "@t3tools/contracts";
 import type { AcpExternalNotice } from "@t3tools/provider-acp/server/adapter";
 import * as DateTime from "effect/DateTime";
@@ -17,6 +22,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
+import * as Schema from "effect/Schema";
 
 const SEVERITY_ORDER: ReadonlyArray<OrchestrationV2AdvisorySeverity> = [
   "blocker",
@@ -33,6 +39,102 @@ const SEVERITY_LABEL: Record<OrchestrationV2AdvisorySeverity, string> = {
 };
 
 const DEFAULT_POLL_INTERVAL_MS = 750;
+const MAX_OUTPUT_LENGTH = 4000;
+
+const isSessionNoticeEntry = Schema.is(
+  Schema.Struct({
+    type: Schema.Literal("custom_message"),
+    customType: Schema.String,
+    display: Schema.optional(Schema.Boolean),
+    content: Schema.optional(Schema.Unknown),
+    details: Schema.optional(Schema.Unknown),
+    id: Schema.optional(Schema.String),
+    timestamp: Schema.optional(Schema.String),
+  }),
+);
+
+const isAsyncResultDetails = Schema.is(
+  Schema.Struct({
+    jobs: Schema.Array(
+      Schema.Struct({
+        jobId: Schema.String,
+        type: Schema.String,
+        status: Schema.String,
+        label: Schema.String,
+        durationMs: OrchestrationV2BackgroundJob.fields.durationMs,
+        intent: Schema.optional(Schema.NullOr(Schema.String)),
+        agentId: Schema.optional(Schema.String),
+        exitCode: Schema.optional(Schema.NullOr(Schema.Int)),
+      }),
+    ),
+  }),
+);
+
+const isAsyncNotifyDetails = Schema.is(
+  Schema.Struct({
+    reports: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        type: Schema.String,
+        pattern: Schema.optional(Schema.String),
+        lines: Schema.Array(Schema.String),
+        omitted: OrchestrationV2JobOutputReport.fields.omitted,
+        running: Schema.Boolean,
+        stopped: Schema.Boolean,
+      }),
+    ),
+  }),
+);
+
+const isIncomingDetails = Schema.is(
+  Schema.Struct({
+    id: Schema.String,
+    from: Schema.String,
+    message: Schema.String,
+    fromParent: Schema.optional(Schema.Boolean),
+    broadcast: Schema.optional(Schema.Boolean),
+  }),
+);
+const isRelayDetails = Schema.is(
+  Schema.Struct({
+    from: Schema.String,
+    fromLabel: Schema.optional(Schema.String),
+    to: Schema.String,
+    body: Schema.String,
+  }),
+);
+const isWorkpoolDetails = Schema.is(
+  Schema.Struct({ pool: Schema.String, to: Schema.String, body: Schema.String }),
+);
+const isCollabDetails = Schema.is(Schema.Struct({ from: Schema.String }));
+const isLaunchCompletionDetails = Schema.is(
+  Schema.Struct({
+    daemons: Schema.Array(
+      Schema.Struct({
+        // Archived OMP builds wrote `name`; current ones write the supervisor unit (`key`, `label`).
+        name: Schema.optional(Schema.String),
+        key: Schema.optional(Schema.String),
+        label: Schema.optional(Schema.String),
+        state: Schema.String,
+        exitCode: Schema.optional(Schema.NullOr(Schema.Int)),
+        restartCount: Schema.optional(OrchestrationV2ProcessExit.fields.restartCount),
+      }),
+    ),
+  }),
+);
+const isLateDiagnosticDetails = Schema.is(
+  Schema.Struct({ files: Schema.Array(OrchestrationV2LateDiagnosticsFile) }),
+);
+const isSkillPromptDetails = Schema.is(
+  Schema.Struct({
+    name: OrchestrationV2SkillLoadedCard.fields.name,
+    path: OrchestrationV2SkillLoadedCard.fields.path,
+  }),
+);
+
+type NoticeContent = Pick<AcpExternalNotice, "level" | "title" | "message"> & {
+  readonly card: OrchestrationV2NoticeCard;
+};
 
 function normalizeSeverity(value: unknown): OrchestrationV2AdvisorySeverity {
   if (value === "blocker" || value === "concern" || value === "nit" || value === "note") {
@@ -114,17 +216,6 @@ function parseNotesFromDetails(details: unknown): ReadonlyArray<OrchestrationV2A
   return notes;
 }
 
-function highestSeverity(
-  notes: ReadonlyArray<OrchestrationV2AdvisoryNote>,
-): OrchestrationV2AdvisorySeverity {
-  for (const severity of SEVERITY_ORDER) {
-    if (notes.some((entry) => (entry.severity ?? "note") === severity)) {
-      return severity;
-    }
-  }
-  return "note";
-}
-
 function advisoryTitle(notes: ReadonlyArray<OrchestrationV2AdvisoryNote>): string {
   if (notes.length === 1) {
     const severity = notes[0]!.severity ?? "note";
@@ -153,61 +244,235 @@ function advisoryPlainMessage(notes: ReadonlyArray<OrchestrationV2AdvisoryNote>)
     .join("\n\n");
 }
 
-function advisoryNoticeLevel(
-  severity: OrchestrationV2AdvisorySeverity,
-): AcpExternalNotice["level"] {
-  if (severity === "blocker") return "error";
-  if (severity === "concern") return "warning";
-  return "info";
+function backgroundJobStatus(status: string): OrchestrationV2BackgroundJob["status"] {
+  switch (status) {
+    case "completed":
+    case "complete":
+    case "ok":
+      return "completed";
+    case "cancelled":
+    case "canceled":
+    case "aborted":
+      return "cancelled";
+    default:
+      return "failed";
+  }
 }
 
-/**
- * Parses one JSONL line from an OMP session file into an external advisory notice.
- * Returns `null` for non-advisor entries, hidden entries, or malformed JSON.
- */
-export function parseOmpAdvisorLine(
+function backgroundOutput(content: unknown): {
+  readonly output?: string;
+  readonly outputTruncated?: boolean;
+} {
+  const text = extractTextContent(content)
+    .replace(/^\s*<system-notice>\s*\n?/, "")
+    .replace(/\n?\s*<\/system-notice>\s*$/, "")
+    .replace(/^Background job .+ has (?:completed|failed)\b[^\r\n]*(?:\r?\n|$)/gm, "")
+    .replace(/^Resume your work using the result below\.[ \t]*(?:\r?\n|$)/gm, "")
+    .replace(/<\/?(?:task-result|output|preview)\b[^>]*>/g, "")
+    .replace(/^.+ is now idle\s*[—-]\s*message it via [^\r\n]*(?:\r?\n|$)/gm, "")
+    .trim();
+  if (text.length === 0) return {};
+  if (text.length <= MAX_OUTPUT_LENGTH) return { output: text };
+  let end = text.lastIndexOf("\n", MAX_OUTPUT_LENGTH);
+  if (end <= 0) end = MAX_OUTPUT_LENGTH;
+  const lastCodeUnit = text.charCodeAt(end - 1);
+  if (lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff) end -= 1;
+  return { output: text.slice(0, end).trimEnd(), outputTruncated: true };
+}
+
+function parseNoticeContent(
+  customType: string,
+  details: unknown,
+  content: unknown,
+): NoticeContent | null {
+  switch (customType) {
+    case "advisor": {
+      const detailNotes = parseNotesFromDetails(details);
+      const notes = detailNotes.length > 0 ? detailNotes : parseNotesFromContent(content);
+      if (notes.length === 0) return null;
+      return {
+        card: { kind: "advisory", notes },
+        level: "info",
+        title: advisoryTitle(notes),
+        message: advisoryPlainMessage(notes),
+      };
+    }
+    case "async-result": {
+      if (!isAsyncResultDetails(details) || details.jobs.length === 0) return null;
+      const jobs = details.jobs.map((job) => ({
+        id: job.jobId,
+        jobType: job.type,
+        status: backgroundJobStatus(job.status),
+        label: job.label,
+        ...(job.durationMs === undefined ? {} : { durationMs: job.durationMs }),
+        ...(job.intent == null ? {} : { intent: job.intent }),
+        ...(job.agentId === undefined ? {} : { agent: job.agentId }),
+        ...(job.exitCode == null ? {} : { exitCode: job.exitCode }),
+      }));
+      const failed = jobs.some((job) => job.status === "failed");
+      return {
+        card: { kind: "background_jobs", jobs, ...backgroundOutput(content) },
+        level: failed ? "warning" : "info",
+        title:
+          jobs.length === 1
+            ? `Background job ${failed ? "failed" : "finished"}`
+            : `${jobs.length} background jobs finished`,
+        message: jobs.map((job) => `${job.label}: ${job.status}`).join("\n"),
+      };
+    }
+    case "async-notify": {
+      if (!isAsyncNotifyDetails(details) || details.reports.length === 0) return null;
+      const reports = details.reports.map(
+        (report) =>
+          ({
+            id: report.id,
+            jobType: report.type,
+            ...(report.pattern === undefined ? {} : { pattern: report.pattern }),
+            lines: report.lines,
+            omitted: report.omitted,
+            state: report.running ? "running" : report.stopped ? "stopped" : "ended",
+          }) as const,
+      );
+      return {
+        card: { kind: "job_output", reports },
+        level: "info",
+        title: "Background job output",
+        message: reports.map((report) => `${report.id}: ${report.lines.join("\n")}`).join("\n\n"),
+      };
+    }
+    case "irc:incoming": {
+      if (!isIncomingDetails(details)) return null;
+      return {
+        card: {
+          kind: "agent_message",
+          channel: "direct",
+          from: details.from,
+          body: details.message,
+          ...(details.broadcast === true ? { broadcast: true } : {}),
+        },
+        level: "info",
+        title: `Message from ${details.from}`,
+        message: details.message,
+      };
+    }
+    case "irc:relay": {
+      if (!isRelayDetails(details)) return null;
+      const from = details.fromLabel ?? details.from;
+      return {
+        card: { kind: "agent_message", channel: "relay", from, to: details.to, body: details.body },
+        level: "info",
+        title: `${from} → ${details.to}`,
+        message: details.body,
+      };
+    }
+    case "irc:workpool": {
+      if (!isWorkpoolDetails(details)) return null;
+      const from = `pool:${details.pool}`;
+      return {
+        card: { kind: "agent_message", channel: "pool", from, to: details.to, body: details.body },
+        level: "info",
+        title: `${from} → ${details.to}`,
+        message: details.body,
+      };
+    }
+    case "collab-prompt": {
+      if (!isCollabDetails(details)) return null;
+      const body = extractTextContent(content).trim();
+      if (body.length === 0) return null;
+      return {
+        card: { kind: "agent_message", channel: "collab", from: details.from, body },
+        level: "info",
+        title: `Collaborator ${details.from}`,
+        message: body,
+      };
+    }
+    case "launch-completion": {
+      if (!isLaunchCompletionDetails(details) || details.daemons.length === 0) return null;
+      const processes = details.daemons.flatMap((daemon) => {
+        const name = daemon.name ?? daemon.key ?? daemon.label;
+        if (name === undefined) return [];
+        return [
+          {
+            name,
+            state: daemon.state === "exited" ? "exited" : "failed",
+            ...(daemon.exitCode == null ? {} : { exitCode: daemon.exitCode }),
+            restartCount: daemon.restartCount ?? 0,
+          } as const,
+        ];
+      });
+      if (processes.length === 0) return null;
+      const failed = processes.some(
+        (process) => process.state === "failed" || (process.exitCode ?? 0) !== 0,
+      );
+      return {
+        card: { kind: "process_exits", processes },
+        level: failed ? "warning" : "info",
+        title: processes.length === 1 ? "Process stopped" : `${processes.length} processes stopped`,
+        message: processes
+          .map(
+            (process) =>
+              `${process.name}: ${process.state}${process.exitCode === undefined ? "" : ` (exit ${process.exitCode})`}`,
+          )
+          .join("\n"),
+      };
+    }
+    case "lsp-late-diagnostic": {
+      if (!isLateDiagnosticDetails(details) || details.files.length === 0) return null;
+      return {
+        card: { kind: "late_diagnostics", files: details.files },
+        level: details.files.some((file) => file.errored) ? "warning" : "info",
+        title: "Late diagnostics",
+        message: details.files
+          .map((file) => `${file.path}: ${file.summary}\n${file.messages.join("\n")}`)
+          .join("\n\n"),
+      };
+    }
+    case "skill-prompt": {
+      if (!isSkillPromptDetails(details)) return null;
+      return {
+        card: {
+          kind: "skill_loaded",
+          name: details.name,
+          ...(details.path === undefined ? {} : { path: details.path }),
+        },
+        level: "info",
+        title: `Loaded ${details.name} skill`,
+        message: details.path === undefined ? details.name : `${details.name}\n${details.path}`,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export function parseOmpSessionNoticeLine(
   line: string,
   fallbackIdPrefix?: string,
 ): AcpExternalNotice | null {
   const trimmed = line.trim();
-  if (trimmed.length === 0 || !trimmed.includes('"advisor"')) return null;
-  let parsed: unknown;
+  if (trimmed.length === 0 || !trimmed.includes('"custom_message"')) return null;
+  let entry: unknown;
   try {
-    parsed = JSON.parse(trimmed);
+    entry = JSON.parse(trimmed);
   } catch {
     return null;
   }
-  if (typeof parsed !== "object" || parsed === null) return null;
-  const entry = parsed as {
-    readonly type?: unknown;
-    readonly customType?: unknown;
-    readonly display?: unknown;
-    readonly content?: unknown;
-    readonly details?: unknown;
-    readonly id?: unknown;
-    readonly timestamp?: unknown;
-  };
-  if (entry.type !== "custom_message" || entry.customType !== "advisor") return null;
-  if (entry.display === false) return null;
-  const detailNotes = parseNotesFromDetails(entry.details);
-  const notes = detailNotes.length > 0 ? detailNotes : parseNotesFromContent(entry.content);
-  if (notes.length === 0) return null;
-  const advisory: OrchestrationV2Advisory = { notes };
-  const topSeverity = highestSeverity(notes);
+  if (!isSessionNoticeEntry(entry) || entry.display === false) return null;
+  const notice = parseNoticeContent(entry.customType, entry.details, entry.content);
+  if (notice === null) return null;
+  const fallbackText =
+    notice.card.kind === "advisory" ? notice.card.notes[0]!.note : notice.message;
   const id =
     typeof entry.id === "string" && entry.id.trim().length > 0
       ? entry.id.trim()
-      : `${fallbackIdPrefix ?? "entry"}:${notes[0]!.note.slice(0, 48)}`;
+      : `${fallbackIdPrefix ?? "entry"}:${fallbackText.slice(0, 48)}`;
   const createdAt =
     typeof entry.timestamp === "string"
       ? Option.getOrUndefined(DateTime.make(entry.timestamp))
       : undefined;
   return {
     id,
-    level: advisoryNoticeLevel(topSeverity),
-    title: advisoryTitle(notes),
-    message: advisoryPlainMessage(notes),
-    advisory,
+    ...notice,
     ...(createdAt === undefined ? {} : { createdAt }),
   };
 }
@@ -335,7 +600,7 @@ async function readAppendedBytes(
   }
 }
 
-async function readNewAdvisorNotices(
+async function readNewSessionNotices(
   state: ReaderState,
   sessionsDir: string,
   sessionId: string,
@@ -372,7 +637,7 @@ async function readNewAdvisorNotices(
   const notices: Array<AcpExternalNotice> = [];
   for (const line of lines) {
     state.lineCount += 1;
-    const notice = parseOmpAdvisorLine(line, `line:${state.lineCount}`);
+    const notice = parseOmpSessionNoticeLine(line, `line:${state.lineCount}`);
     if (notice === null || state.seenIds.has(notice.id)) continue;
     state.seenIds.add(notice.id);
     notices.push(notice);
@@ -380,7 +645,7 @@ async function readNewAdvisorNotices(
   return notices;
 }
 
-export interface WatchOmpAdvisorNoticesOptions {
+export interface WatchOmpSessionNoticesOptions {
   readonly sessionId: string;
   readonly cwd: string;
   readonly mode: "new" | "existing";
@@ -392,12 +657,12 @@ export interface WatchOmpAdvisorNoticesOptions {
 }
 
 /**
- * Tails OMP's session JSONL file for `custom_message` advisor cards and emits each new one.
+ * Tails OMP's session JSONL file for visible `custom_message` cards and emits each new one.
  * Uses `fs.watch` once the session file exists plus a fallback poll so atomic rewrites are
  * never missed; exits cleanly when its Scope closes.
  */
-export const watchOmpAdvisorNotices = Effect.fn("OmpAdvisorTranscript.watch")(function* (
-  options: WatchOmpAdvisorNoticesOptions,
+export const watchOmpSessionNotices = Effect.fn("OmpSessionNotices.watch")(function* (
+  options: WatchOmpSessionNoticesOptions,
 ) {
   const homeDir = options.homeDir ?? NodeOS.homedir();
   const pollMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
@@ -410,7 +675,7 @@ export const watchOmpAdvisorNotices = Effect.fn("OmpAdvisorTranscript.watch")(fu
   };
 
   const readNotices = Effect.promise(() =>
-    readNewAdvisorNotices(
+    readNewSessionNotices(
       state,
       options.sessionsDir,
       options.sessionId,

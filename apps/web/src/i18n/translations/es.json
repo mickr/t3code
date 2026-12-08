@@ -23088,5 +23088,55 @@
         "other": [["count"], " más"]
       }
     ]
-  ]
+  ],
+  "d4f8e4ddce013a93": "Completado",
+  "385ffe85e00a1093": "Fallido",
+  "ed395d81c6667090": "Cancelado",
+  "5fe15474eb128eac": "La tarea en segundo plano falló",
+  "f0c93561729e5509": "La tarea en segundo plano se canceló",
+  "2d4d4a4808ce7407": "La tarea en segundo plano terminó",
+  "006d213ac759b741": ["Fallaron ", ["failed"], " de ", ["count"], " tareas en segundo plano"],
+  "371b4dff62f38c91": ["Terminaron ", ["count"], " tareas en segundo plano"],
+  "359ba545c57e988e": ["código de salida ", ["code"]],
+  "d3ae7d6bc7e5161c": "Sigue en ejecución",
+  "684288620cb92c5a": "Finalizado",
+  "ad9fdd7b1843acc6": "Detenido",
+  "fc71404542db0112": "La salida de la tarea coincidió con el patrón",
+  "15a90bbea141229a": [["count"], " tareas coincidieron con el patrón vigilado"],
+  "ab5d0a2a8d3ae7e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " línea más"],
+        "other": [["count"], " líneas más"]
+      }
+    ]
+  ],
+  "52da23000d8866e4": ["Difusión de ", ["from"]],
+  "f5db50ae3c97b087": ["Mensaje de ", ["from"]],
+  "e1f8ae97bacdd76d": ["De ", ["from"], " a ", ["to"]],
+  "9dcbd56f8a3b3878": ["Grupo ", ["pool"]],
+  "6f15e60c7b71a053": ["Colaborador ", ["from"]],
+  "a028cb142e5241f1": ["Falló con el código de salida ", ["code"]],
+  "02941dc764410303": "Finalizado",
+  "30c79f7bb7c0f1fe": ["Finalizó con el código ", ["code"]],
+  "2ddfaa170456a707": "Proceso detenido",
+  "cbf882023adb3d3f": [["count"], " procesos detenidos"],
+  "1223791ab7e09b47": "Diagnósticos tardíos",
+  "19edc524db1bed0b": ["Skill ", ["name"], " cargada"],
+  "4723cc3cca57ec30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["reiniciado ", ["count"], " vez"],
+        "other": ["reiniciado ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "4605a31dfcb91138": "Ocultar salida",
+  "f20b780938015366": "Mostrar salida",
+  "40adb5cd08074f76": "Salida truncada",
+  "ddb2f526bc8e99f2": ["Fallaron ", ["count"], " tareas en segundo plano"]
 }

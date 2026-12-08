@@ -4,7 +4,7 @@ import {
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
-  type OrchestrationV2Advisory,
+  type OrchestrationV2NoticeCard,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
@@ -462,7 +462,7 @@ export interface AcpExternalNotice {
   readonly level: "info" | "warning" | "error";
   readonly title: string;
   readonly message: string;
-  readonly advisory?: OrchestrationV2Advisory;
+  readonly card?: OrchestrationV2NoticeCard;
   readonly createdAt?: DateTime.Utc;
 }
 
@@ -6880,7 +6880,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 level: notice.level,
                 title: notice.title,
                 message: notice.message,
-                ...(notice.advisory === undefined ? {} : { advisory: notice.advisory }),
+                ...(notice.card === undefined ? {} : { card: notice.card }),
                 startedAt: timestamp,
                 completedAt: timestamp,
                 updatedAt: now,
@@ -6909,7 +6909,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               level: notice.level,
               title: notice.title,
               message: notice.message,
-              ...(notice.advisory === undefined ? {} : { advisory: notice.advisory }),
+              ...(notice.card === undefined ? {} : { card: notice.card }),
               startedAt: timestamp,
               completedAt: timestamp,
               updatedAt: now,

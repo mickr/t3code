@@ -14005,5 +14005,58 @@
     ]
   ],
   "be07ef1a4685548d": "Conseiller",
-  "081f10ffebb1d624": [["heading"], " de ", ["source"]]
+  "4605a31dfcb91138": "Masquer la sortie",
+  "f20b780938015366": "Afficher la sortie",
+  "40adb5cd08074f76": "Sortie tronquée",
+  "f85d1855651c0ba7": ["À ", ["name"]],
+  "d4f8e4ddce013a93": "Terminé",
+  "385ffe85e00a1093": "Échec",
+  "ed395d81c6667090": "Annulé",
+  "5fe15474eb128eac": "Échec de la tâche en arrière-plan",
+  "f0c93561729e5509": "Tâche en arrière-plan annulée",
+  "2d4d4a4808ce7407": "Tâche en arrière-plan terminée",
+  "006d213ac759b741": ["Échec de ", ["failed"], " tâches en arrière-plan sur ", ["count"]],
+  "371b4dff62f38c91": [["count"], " tâches en arrière-plan terminées"],
+  "359ba545c57e988e": ["code de sortie ", ["code"]],
+  "d3ae7d6bc7e5161c": "Toujours en cours",
+  "684288620cb92c5a": "Terminé",
+  "ad9fdd7b1843acc6": "Arrêté",
+  "fc71404542db0112": "La sortie de la tâche correspond au motif surveillé",
+  "15a90bbea141229a": [["count"], " tâches correspondent au motif surveillé"],
+  "52da23000d8866e4": ["Diffusion de ", ["from"]],
+  "f5db50ae3c97b087": ["Message de ", ["from"]],
+  "e1f8ae97bacdd76d": ["De ", ["from"], " à ", ["to"]],
+  "9dcbd56f8a3b3878": ["Pool ", ["pool"]],
+  "6f15e60c7b71a053": ["Collaborateur ", ["from"]],
+  "a028cb142e5241f1": ["Échec avec le code de sortie ", ["code"]],
+  "02941dc764410303": "Terminé",
+  "30c79f7bb7c0f1fe": ["Terminé avec le code ", ["code"]],
+  "2ddfaa170456a707": "Processus arrêté",
+  "cbf882023adb3d3f": [["count"], " processus arrêtés"],
+  "1223791ab7e09b47": "Diagnostics tardifs",
+  "19edc524db1bed0b": ["Skill ", ["name"], " chargé"],
+  "4723cc3cca57ec30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["redémarré ", ["count"], " fois"],
+        "other": ["redémarré ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "1fc9158fea9ee049": "Afficher moins et masquer la sortie",
+  "4fb02e2feb45e002": [
+    "Afficher ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " de plus et la sortie"],
+        "other": [["count"], " de plus et la sortie"]
+      }
+    ]
+  ],
+  "2a63c58ab312f361": "Sortie tronquée",
+  "ddb2f526bc8e99f2": ["Échec de ", ["count"], " tâches en arrière-plan"]
 }

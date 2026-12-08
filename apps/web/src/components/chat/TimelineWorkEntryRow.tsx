@@ -42,7 +42,7 @@ import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { workGroupImageGallery } from "./markdownImageGallery";
 import { McpSignInAction } from "./McpSignInAction";
 import { useMcpServerIcon } from "./McpServerIconsContext";
-import { AdvisoryCard } from "./AdvisoryCard";
+import { NoticeCard } from "./NoticeCards";
 import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
 import {
@@ -460,14 +460,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
   if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
   const notice = workEntry.structuredPayload;
-  if (
-    notice?.type === "system_notice" &&
-    notice.advisory !== undefined &&
-    notice.advisory.notes.length > 0
-  ) {
+  if (notice?.type === "system_notice" && notice.card !== undefined) {
     return (
-      <AdvisoryCard
-        advisory={notice.advisory}
+      <NoticeCard
+        card={notice.card}
+        workspaceRoot={workspaceRoot}
         createdAt={workEntry.createdAt}
         visibility={workEntry.projectedItem?.visibility}
       />

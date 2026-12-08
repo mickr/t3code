@@ -4346,7 +4346,8 @@ describe("AcpAdapterV2", () => {
             readonly level: "info" | "warning" | "error";
             readonly title: string;
             readonly message: string;
-            readonly advisory?: {
+            readonly card?: {
+              readonly kind: "advisory";
               readonly notes: ReadonlyArray<{
                 readonly note: string;
                 readonly severity?: "blocker" | "concern" | "nit" | "note";
@@ -4425,7 +4426,8 @@ describe("AcpAdapterV2", () => {
           level: "warning",
           title: "Advisor · Concern",
           message: "Check lock expiry before merging.",
-          advisory: {
+          card: {
+            kind: "advisory",
             notes: [{ note: "Check lock expiry before merging.", severity: "concern" }],
           },
         });
@@ -4437,7 +4439,8 @@ describe("AcpAdapterV2", () => {
         if (postEvent.turnItem.type !== "system_notice") return;
         assert.equal(postEvent.turnItem.runId, turnInput.runId);
         assert.equal(postEvent.turnItem.level, "warning");
-        assert.deepEqual(postEvent.turnItem.advisory, {
+        assert.deepEqual(postEvent.turnItem.card, {
+          kind: "advisory",
           notes: [{ note: "Check lock expiry before merging.", severity: "concern" }],
         });
       }).pipe(Effect.provide(layerTest)),

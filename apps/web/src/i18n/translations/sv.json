@@ -22937,5 +22937,55 @@
         "other": [["count"], " till"]
       }
     ]
-  ]
+  ],
+  "d4f8e4ddce013a93": "Slutfört",
+  "385ffe85e00a1093": "Misslyckat",
+  "ed395d81c6667090": "Avbrutet",
+  "5fe15474eb128eac": "Bakgrundsjobbet misslyckades",
+  "f0c93561729e5509": "Bakgrundsjobbet avbröts",
+  "2d4d4a4808ce7407": "Bakgrundsjobbet slutfördes",
+  "006d213ac759b741": [["failed"], " av ", ["count"], " bakgrundsjobb misslyckades"],
+  "371b4dff62f38c91": [["count"], " bakgrundsjobb slutfördes"],
+  "359ba545c57e988e": ["avslutningskod ", ["code"]],
+  "d3ae7d6bc7e5161c": "Körs fortfarande",
+  "684288620cb92c5a": "Avslutat",
+  "ad9fdd7b1843acc6": "Stoppat",
+  "fc71404542db0112": "Jobbets utdata matchade bevakningsmönstret",
+  "15a90bbea141229a": [["count"], " jobb matchade sina bevakningsmönster"],
+  "ab5d0a2a8d3ae7e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " rad till"],
+        "other": [["count"], " rader till"]
+      }
+    ]
+  ],
+  "52da23000d8866e4": ["Utskick från ", ["from"]],
+  "f5db50ae3c97b087": ["Meddelande från ", ["from"]],
+  "e1f8ae97bacdd76d": [["from"], " till ", ["to"]],
+  "9dcbd56f8a3b3878": ["Pool ", ["pool"]],
+  "6f15e60c7b71a053": ["Medarbetare ", ["from"]],
+  "a028cb142e5241f1": ["Misslyckades med avslutningskod ", ["code"]],
+  "02941dc764410303": "Avslutad",
+  "30c79f7bb7c0f1fe": ["Avslutades med kod ", ["code"]],
+  "2ddfaa170456a707": "Processen stoppades",
+  "cbf882023adb3d3f": [["count"], " processer stoppades"],
+  "1223791ab7e09b47": "Försenad diagnostik",
+  "19edc524db1bed0b": ["Läste in färdigheten ", ["name"]],
+  "4723cc3cca57ec30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["startats om ", ["count"], " gång"],
+        "other": ["startats om ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "4605a31dfcb91138": "Dölj utdata",
+  "f20b780938015366": "Visa utdata",
+  "40adb5cd08074f76": "Utdata har kortats ned",
+  "ddb2f526bc8e99f2": [["count"], " bakgrundsjobb misslyckades"]
 }

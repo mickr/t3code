@@ -24732,5 +24732,59 @@
         "other": [["count"]]
       }
     ]
-  ]
+  ],
+  "d4f8e4ddce013a93": "Ukończone",
+  "385ffe85e00a1093": "Nieudane",
+  "ed395d81c6667090": "Anulowane",
+  "5fe15474eb128eac": "Zadanie w tle zakończone niepowodzeniem",
+  "f0c93561729e5509": "Zadanie w tle anulowane",
+  "2d4d4a4808ce7407": "Zadanie w tle ukończone",
+  "006d213ac759b741": ["Nieudane zadania w tle: ", ["failed"], " z ", ["count"]],
+  "371b4dff62f38c91": ["Ukończone zadania w tle: ", ["count"]],
+  "359ba545c57e988e": ["kod wyjścia ", ["code"]],
+  "d3ae7d6bc7e5161c": "Nadal działa",
+  "684288620cb92c5a": "Zakończone",
+  "ad9fdd7b1843acc6": "Zatrzymane",
+  "fc71404542db0112": "Wyjście zadania pasuje do obserwowanego wzorca",
+  "15a90bbea141229a": ["Zadania pasujące do obserwowanego wzorca: ", ["count"]],
+  "ab5d0a2a8d3ae7e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Jeszcze ", ["count"], " wiersz"],
+        "few": ["Jeszcze ", ["count"], " wiersze"],
+        "many": ["Jeszcze ", ["count"], " wierszy"],
+        "other": ["Jeszcze ", ["count"], " wiersza"]
+      }
+    ]
+  ],
+  "52da23000d8866e4": ["Wiadomość do wszystkich od ", ["from"]],
+  "f5db50ae3c97b087": ["Wiadomość od ", ["from"]],
+  "e1f8ae97bacdd76d": ["Od ", ["from"], " do ", ["to"]],
+  "9dcbd56f8a3b3878": ["Pula ", ["pool"]],
+  "6f15e60c7b71a053": ["Współpracownik ", ["from"]],
+  "a028cb142e5241f1": ["Niepowodzenie z kodem wyjścia ", ["code"]],
+  "02941dc764410303": "Zakończone",
+  "30c79f7bb7c0f1fe": ["Zakończone z kodem ", ["code"]],
+  "2ddfaa170456a707": "Proces zatrzymany",
+  "cbf882023adb3d3f": ["Zatrzymane procesy: ", ["count"]],
+  "1223791ab7e09b47": "Spóźniona diagnostyka",
+  "19edc524db1bed0b": ["Wczytano umiejętność ", ["name"]],
+  "4723cc3cca57ec30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["uruchomiono ponownie ", ["count"], " raz"],
+        "few": ["uruchomiono ponownie ", ["count"], " razy"],
+        "many": ["uruchomiono ponownie ", ["count"], " razy"],
+        "other": ["uruchomiono ponownie ", ["count"], " raza"]
+      }
+    ]
+  ],
+  "4605a31dfcb91138": "Ukryj wyjście",
+  "f20b780938015366": "Pokaż wyjście",
+  "40adb5cd08074f76": "Wyjście skrócone",
+  "ddb2f526bc8e99f2": ["Nieudane zadania w tle: ", ["count"]]
 }

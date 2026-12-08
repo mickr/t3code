@@ -23104,5 +23104,55 @@
         "other": [["count"]]
       }
     ]
-  ]
+  ],
+  "d4f8e4ddce013a93": "Concluído",
+  "385ffe85e00a1093": "Falhou",
+  "ed395d81c6667090": "Cancelado",
+  "5fe15474eb128eac": "A tarefa em segundo plano falhou",
+  "f0c93561729e5509": "A tarefa em segundo plano foi cancelada",
+  "2d4d4a4808ce7407": "A tarefa em segundo plano foi concluída",
+  "006d213ac759b741": [["failed"], " de ", ["count"], " tarefas em segundo plano falharam"],
+  "371b4dff62f38c91": [["count"], " tarefas em segundo plano concluídas"],
+  "359ba545c57e988e": ["código de saída ", ["code"]],
+  "d3ae7d6bc7e5161c": "Ainda em execução",
+  "684288620cb92c5a": "Encerrado",
+  "ad9fdd7b1843acc6": "Parado",
+  "fc71404542db0112": "A saída da tarefa correspondeu ao padrão monitorado",
+  "15a90bbea141229a": [["count"], " tarefas corresponderam ao padrão monitorado"],
+  "ab5d0a2a8d3ae7e1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mais ", ["count"], " linha"],
+        "other": ["Mais ", ["count"], " linhas"]
+      }
+    ]
+  ],
+  "52da23000d8866e4": ["Transmissão de ", ["from"]],
+  "f5db50ae3c97b087": ["Mensagem de ", ["from"]],
+  "e1f8ae97bacdd76d": ["De ", ["from"], " para ", ["to"]],
+  "9dcbd56f8a3b3878": ["Pool ", ["pool"]],
+  "6f15e60c7b71a053": ["Colaborador ", ["from"]],
+  "a028cb142e5241f1": ["Falhou com o código de saída ", ["code"]],
+  "02941dc764410303": "Encerrado",
+  "30c79f7bb7c0f1fe": ["Encerrado com o código ", ["code"]],
+  "2ddfaa170456a707": "Processo parado",
+  "cbf882023adb3d3f": [["count"], " processos parados"],
+  "1223791ab7e09b47": "Diagnósticos tardios",
+  "19edc524db1bed0b": ["Skill ", ["name"], " carregada"],
+  "4723cc3cca57ec30": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["reiniciado ", ["count"], " vez"],
+        "other": ["reiniciado ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "4605a31dfcb91138": "Ocultar saída",
+  "f20b780938015366": "Mostrar saída",
+  "40adb5cd08074f76": "Saída truncada",
+  "ddb2f526bc8e99f2": [["count"], " tarefas em segundo plano falharam"]
 }

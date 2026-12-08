@@ -17,6 +17,7 @@ import {
   ScheduledTaskId,
   ThreadId,
   type OrchestrationV2Subagent,
+  type OrchestrationV2NoticeCard,
 } from "@t3tools/contracts";
 import { type LegendListRef } from "@legendapp/list/react";
 import {
@@ -2303,7 +2304,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
   });
 });
 
-it("renders advisory system notices as rich cards and collapses more than three notes", async () => {
+it("renders notice cards and expands advisory notes and background output", async () => {
   const threadId = ThreadId.make("thread-advisory");
   const now = DateTime.makeUnsafe(CREATED_AT);
   const singleNotice = {
@@ -2319,9 +2320,10 @@ it("renders advisory system notices as rich cards and collapses more than three 
     type: "system_notice" as const,
     status: "completed" as const,
     title: "Advisor · Concern",
-    level: "warning" as const,
+    level: "info" as const,
     message: "Check `lock.ts` TTL before shipping.",
-    advisory: {
+    card: {
+      kind: "advisory" as const,
       notes: [{ note: "Check `lock.ts` TTL before shipping.", severity: "concern" as const }],
     },
     startedAt: now,
@@ -2332,10 +2334,10 @@ it("renders advisory system notices as rich cards and collapses more than three 
     ...singleNotice,
     id: TurnItemId.make("item-advisory-multi"),
     ordinal: 2,
-    level: "error" as const,
     title: "Advisor · 1 blocker · 2 concerns · 1 nit",
     message: "Multiple notes",
-    advisory: {
+    card: {
+      kind: "advisory" as const,
       notes: [
         {
           note: "Close the escape hatch first.",
@@ -2348,6 +2350,61 @@ it("renders advisory system notices as rich cards and collapses more than three 
       ],
     },
   };
+  const otherCards = [
+    {
+      kind: "background_jobs",
+      jobs: [
+        {
+          id: "build",
+          jobType: "bash",
+          status: "completed",
+          label: "vp run build",
+          durationMs: 2400,
+        },
+      ],
+      output: "Build succeeded: 24 modules",
+      outputTruncated: true,
+    },
+    {
+      kind: "job_output",
+      reports: [
+        {
+          id: "watch-tests",
+          jobType: "bash",
+          pattern: "PASS",
+          lines: ["PASS src/lock.test.ts"],
+          omitted: 2,
+          state: "running",
+        },
+      ],
+    },
+    {
+      kind: "agent_message",
+      channel: "direct",
+      from: "reviewer",
+      body: "The **locking strategy** looks sound.",
+    },
+    {
+      kind: "process_exits",
+      processes: [{ name: "preview-server", state: "failed", exitCode: 1, restartCount: 2 }],
+    },
+    {
+      kind: "late_diagnostics",
+      files: [
+        {
+          path: "/repo/src/lock.ts",
+          summary: "1 error",
+          errored: true,
+          messages: ["/repo/src/lock.ts:2:8 [error] [TypeScript] Cannot find name 'Lock'"],
+        },
+      ],
+    },
+    {
+      kind: "skill_loaded",
+      name: "typescript-best-practices",
+      path: "/skills/typescript-best-practices/SKILL.md",
+    },
+  ] satisfies OrchestrationV2NoticeCard[];
   const timelineEntries = deriveTimelineEntriesFromVisibleTurnItems({
     visibleTurnItems: [
       {
@@ -2364,12 +2421,22 @@ it("renders advisory system notices as rich cards and collapses more than three 
         visibility: "local",
         item: multiNotice,
       },
+      ...otherCards.map((card, index) => {
+        const id = TurnItemId.make(`item-notice-${card.kind}`);
+        return {
+          sourceThreadId: threadId,
+          sourceItemId: id,
+          position: index + 3,
+          visibility: "local" as const,
+          item: { ...singleNotice, id, ordinal: index + 3, card },
+        };
+      }),
     ],
     optimisticMessages: [],
   });
 
   await using screen = await renderElement(
-    <MessagesTimeline {...baseProps()} timelineEntries={timelineEntries} />,
+    <MessagesTimeline {...baseProps()} markdownCwd="/repo" timelineEntries={timelineEntries} />,
   );
 
   await expect.element(screen.getByText("Concern", { exact: true }).first()).toBeVisible();
@@ -2385,4 +2452,25 @@ it("renders advisory system notices as rich cards and collapses more than three 
   await expect.element(screen.getByText("Trim unused import.")).toBeVisible();
   await screen.getByRole("button", { name: "Show fewer", exact: true }).click();
   await expect.element(screen.getByText("Trim unused import.")).not.toBeInTheDocument();
+
+  await expect.element(screen.getByText("vp run build", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("PASS src/lock.test.ts", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Message from reviewer", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("locking strategy", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("preview-server", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Failed with exit code 1", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("repo/src/lock.ts", { exact: true })).toBeVisible();
+  await expect
+    .element(screen.getByText("[TypeScript] Cannot find name 'Lock'", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("Loaded skill typescript-best-practices", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("Build succeeded: 24 modules", { exact: true }))
+    .not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Show output", exact: true }).click();
+  await expect
+    .element(screen.getByText("Build succeeded: 24 modules", { exact: true }))
+    .toBeVisible();
 });

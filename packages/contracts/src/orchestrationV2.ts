@@ -1911,11 +1911,117 @@ export const OrchestrationV2AdvisoryNote = Schema.Struct({
 });
 export type OrchestrationV2AdvisoryNote = typeof OrchestrationV2AdvisoryNote.Type;
 
-/** Structured review notes attached to a system notice by a provider's advisor runtime. */
-export const OrchestrationV2Advisory = Schema.Struct({
+export const OrchestrationV2AdvisoryCard = Schema.Struct({
+  kind: Schema.Literal("advisory"),
   notes: Schema.Array(OrchestrationV2AdvisoryNote),
 });
-export type OrchestrationV2Advisory = typeof OrchestrationV2Advisory.Type;
+export type OrchestrationV2AdvisoryCard = typeof OrchestrationV2AdvisoryCard.Type;
+
+export const OrchestrationV2BackgroundJobStatus = Schema.Literals([
+  "completed",
+  "failed",
+  "cancelled",
+]);
+export type OrchestrationV2BackgroundJobStatus = typeof OrchestrationV2BackgroundJobStatus.Type;
+
+export const OrchestrationV2BackgroundJob = Schema.Struct({
+  id: Schema.String,
+  /** The harness's job type, such as `bash` or `task`. */
+  jobType: Schema.String,
+  status: OrchestrationV2BackgroundJobStatus,
+  label: Schema.String,
+  intent: Schema.optional(Schema.String),
+  agent: Schema.optional(Schema.String),
+  durationMs: Schema.optional(NonNegativeInt),
+  exitCode: Schema.optional(Schema.Int),
+});
+export type OrchestrationV2BackgroundJob = typeof OrchestrationV2BackgroundJob.Type;
+
+export const OrchestrationV2BackgroundJobsCard = Schema.Struct({
+  kind: Schema.Literal("background_jobs"),
+  jobs: Schema.Array(OrchestrationV2BackgroundJob),
+  /** The delivered result, capped by the provider; `outputTruncated` marks a cut. */
+  output: Schema.optional(Schema.String),
+  outputTruncated: Schema.optional(Schema.Boolean),
+});
+export type OrchestrationV2BackgroundJobsCard = typeof OrchestrationV2BackgroundJobsCard.Type;
+
+export const OrchestrationV2JobOutputReport = Schema.Struct({
+  id: Schema.String,
+  jobType: Schema.String,
+  pattern: Schema.optional(Schema.String),
+  lines: Schema.Array(Schema.String),
+  omitted: NonNegativeInt,
+  state: Schema.Literals(["running", "ended", "stopped"]),
+});
+export type OrchestrationV2JobOutputReport = typeof OrchestrationV2JobOutputReport.Type;
+
+/** Lines a watched background job printed that matched the pattern it was started with. */
+export const OrchestrationV2JobOutputCard = Schema.Struct({
+  kind: Schema.Literal("job_output"),
+  reports: Schema.Array(OrchestrationV2JobOutputReport),
+});
+export type OrchestrationV2JobOutputCard = typeof OrchestrationV2JobOutputCard.Type;
+
+/** A message between agents: a direct message, one relayed between other agents, a pool post, or a collaborator's prompt. */
+export const OrchestrationV2AgentMessageCard = Schema.Struct({
+  kind: Schema.Literal("agent_message"),
+  channel: Schema.Literals(["direct", "relay", "pool", "collab"]),
+  from: Schema.String,
+  to: Schema.optional(Schema.String),
+  body: Schema.String,
+  broadcast: Schema.optional(Schema.Boolean),
+});
+export type OrchestrationV2AgentMessageCard = typeof OrchestrationV2AgentMessageCard.Type;
+
+export const OrchestrationV2ProcessExit = Schema.Struct({
+  name: Schema.String,
+  state: Schema.Literals(["exited", "failed"]),
+  exitCode: Schema.optional(Schema.Int),
+  restartCount: NonNegativeInt,
+});
+export type OrchestrationV2ProcessExit = typeof OrchestrationV2ProcessExit.Type;
+
+/** Supervised processes the agent launched that have stopped. */
+export const OrchestrationV2ProcessExitsCard = Schema.Struct({
+  kind: Schema.Literal("process_exits"),
+  processes: Schema.Array(OrchestrationV2ProcessExit),
+});
+export type OrchestrationV2ProcessExitsCard = typeof OrchestrationV2ProcessExitsCard.Type;
+
+export const OrchestrationV2LateDiagnosticsFile = Schema.Struct({
+  path: Schema.String,
+  summary: Schema.String,
+  errored: Schema.Boolean,
+  messages: Schema.Array(Schema.String),
+});
+export type OrchestrationV2LateDiagnosticsFile = typeof OrchestrationV2LateDiagnosticsFile.Type;
+
+/** Language-server diagnostics that arrived after the edit that caused them returned. */
+export const OrchestrationV2LateDiagnosticsCard = Schema.Struct({
+  kind: Schema.Literal("late_diagnostics"),
+  files: Schema.Array(OrchestrationV2LateDiagnosticsFile),
+});
+export type OrchestrationV2LateDiagnosticsCard = typeof OrchestrationV2LateDiagnosticsCard.Type;
+
+export const OrchestrationV2SkillLoadedCard = Schema.Struct({
+  kind: Schema.Literal("skill_loaded"),
+  name: Schema.String,
+  path: Schema.optional(Schema.String),
+});
+export type OrchestrationV2SkillLoadedCard = typeof OrchestrationV2SkillLoadedCard.Type;
+
+/** Structured content a provider's harness attached to a system notice, rendered as a card. */
+export const OrchestrationV2NoticeCard = Schema.Union([
+  OrchestrationV2AdvisoryCard,
+  OrchestrationV2BackgroundJobsCard,
+  OrchestrationV2JobOutputCard,
+  OrchestrationV2AgentMessageCard,
+  OrchestrationV2ProcessExitsCard,
+  OrchestrationV2LateDiagnosticsCard,
+  OrchestrationV2SkillLoadedCard,
+]);
+export type OrchestrationV2NoticeCard = typeof OrchestrationV2NoticeCard.Type;
 
 /** A same-harness model or effort change that took effect with this message. */
 export const OrchestrationV2ModelSwitch = Schema.Struct({
@@ -2227,7 +2333,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
-    advisory: Schema.optional(OrchestrationV2Advisory),
+    card: Schema.optional(OrchestrationV2NoticeCard),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3279,6 +3385,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    card: Schema.optional(OrchestrationV2NoticeCard),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
