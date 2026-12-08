@@ -2,6 +2,7 @@ import {
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
+  type OrchestrationV2Advisory,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PendingBackgroundTask,
@@ -472,6 +473,15 @@ export interface AcpApprovalPresentation {
   readonly prompt?: string;
 }
 
+export interface AcpExternalNotice {
+  readonly id: string;
+  readonly level: "info" | "warning" | "error";
+  readonly title: string;
+  readonly message: string;
+  readonly advisory?: OrchestrationV2Advisory;
+  readonly createdAt?: DateTime.Utc;
+}
+
 export interface AcpAdapterV2Flavor {
   readonly buildAttachmentPrompt?: (input: {
     readonly text: string;
@@ -695,6 +705,17 @@ export interface AcpAdapterV2Flavor {
     readonly entries: ReadonlyArray<AcpSubagentTranscriptEntry>;
     readonly model?: string | undefined;
   }>;
+  /**
+   * Watches for out-of-band notices the agent writes outside ACP (such as advisor
+   * cards persisted to a session file rather than streamed over ACP). Runs in a
+   * scope closed when the session switches native ids or closes.
+   */
+  readonly watchSessionNotices?: (input: {
+    readonly sessionId: string;
+    readonly cwd: string;
+    readonly mode: "new" | "existing";
+    readonly emit: (notice: AcpExternalNotice) => Effect.Effect<void>;
+  }) => Effect.Effect<void, never, Scope.Scope>;
   readonly supportsCompaction?: boolean;
   /** Sends `/compact` as a prompt, only to sessions whose advertised commands include `compact`. */
   readonly compactViaAdvertisedCommand?: boolean;
@@ -3414,6 +3435,27 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           readonly threadId: ThreadId;
           readonly providerThreadId: ProviderThreadId;
         } | null>(null);
+        const lastTurnAnchor = yield* Ref.make<{
+          readonly sessionId: string;
+          readonly threadId: ThreadId;
+          readonly runId: ActiveAcpTurn["input"]["runId"];
+          readonly rootNodeId: ActiveAcpTurn["input"]["rootNodeId"];
+          readonly providerThreadId: ProviderThreadId;
+          readonly providerTurnId: ActiveAcpTurn["providerTurnId"];
+        } | null>(null);
+        const sessionNoticeWatcher = yield* Ref.make<{
+          readonly sessionId: string;
+          readonly scope: Scope.Closeable;
+        } | null>(null);
+        yield* Scope.addFinalizer(
+          sessionScope,
+          Ref.getAndSet(sessionNoticeWatcher, null).pipe(
+            Effect.flatMap((current) =>
+              current === null ? Effect.void : Scope.close(current.scope, Exit.void),
+            ),
+            Effect.ignore,
+          ),
+        );
         const wakeBuffer = yield* Ref.make<Array<EffectAcpSchema.SessionNotification>>([]);
         const noWakeReports = {
           reports: new Map<string, BackgroundWorkReport>(),
@@ -7075,6 +7117,97 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           });
         });
 
+        const emitExternalNotice = Effect.fnUntraced(function* (
+          sessionId: string,
+          notice: AcpExternalNotice,
+        ) {
+          const context = yield* Ref.get(activeTurn);
+          const nativeItemId = `external-notice:${sessionId}:${notice.id}`;
+          const now = yield* DateTime.now;
+          const timestamp = notice.createdAt ?? now;
+          if (context !== null && context.nativeThreadId === sessionId && !context.finalized) {
+            yield* closeTextStreams(context);
+            yield* emitProviderEvent({
+              type: "turn_item.updated",
+              driver,
+              turnItem: {
+                id: providerTurnItemId(nativeItemId),
+                threadId: context.input.threadId,
+                runId: context.input.runId,
+                nodeId: context.input.rootNodeId,
+                providerThreadId: context.input.providerThread.id,
+                providerTurnId: context.providerTurnId,
+                nativeItemRef: { driver, nativeId: nativeItemId, strength: "weak" },
+                parentItemId: null,
+                ordinal: yield* resolveItemOrdinal(context, nativeItemId),
+                type: "system_notice",
+                status: "completed",
+                level: notice.level,
+                title: notice.title,
+                message: notice.message,
+                ...(notice.advisory === undefined ? {} : { advisory: notice.advisory }),
+                startedAt: timestamp,
+                completedAt: timestamp,
+                updatedAt: now,
+              },
+            });
+            return;
+          }
+          const anchor = yield* Ref.get(lastTurnAnchor);
+          if (anchor === null || anchor.sessionId !== sessionId) return;
+          yield* emitProviderEvent({
+            type: "turn_item.updated",
+            driver,
+            sessionScoped: true,
+            turnItem: {
+              id: providerTurnItemId(nativeItemId),
+              threadId: anchor.threadId,
+              runId: anchor.runId,
+              nodeId: anchor.rootNodeId,
+              providerThreadId: anchor.providerThreadId,
+              providerTurnId: anchor.providerTurnId,
+              nativeItemRef: { driver, nativeId: nativeItemId, strength: "weak" },
+              parentItemId: null,
+              ordinal: 0,
+              type: "system_notice",
+              status: "completed",
+              level: notice.level,
+              title: notice.title,
+              message: notice.message,
+              ...(notice.advisory === undefined ? {} : { advisory: notice.advisory }),
+              startedAt: timestamp,
+              completedAt: timestamp,
+              updatedAt: now,
+            },
+          });
+        });
+
+        const syncSessionNoticeWatcher = Effect.fnUntraced(function* (
+          sessionId: string | null,
+          mode: "new" | "existing",
+        ) {
+          const watch = flavor.watchSessionNotices;
+          if (watch === undefined) return;
+          const current = yield* Ref.get(sessionNoticeWatcher);
+          if (current !== null && current.sessionId === sessionId) return;
+          if (current !== null) {
+            yield* Ref.set(sessionNoticeWatcher, null);
+            yield* Scope.close(current.scope, Exit.void).pipe(Effect.ignore);
+          }
+          if (sessionId === null) return;
+          const watcherScope = yield* Scope.make();
+          yield* Ref.set(sessionNoticeWatcher, { sessionId, scope: watcherScope });
+          yield* watch({
+            sessionId,
+            cwd: latestRuntimePolicy.cwd ?? process.cwd(),
+            mode,
+            emit: (notice) => emitExternalNotice(sessionId, notice),
+          }).pipe(
+            Effect.provideService(Scope.Scope, watcherScope),
+            Effect.ignoreCause,
+            Effect.forkIn(watcherScope),
+          );
+        });
         const emitPlan = Effect.fnUntraced(function* (
           context: ActiveAcpTurn,
           update: AcpPlanUpdate,
@@ -10216,8 +10349,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 yield* stopIdleOutlivingSubagents();
                 yield* Ref.set(suppressPostSettleMonitorPrompt, false);
                 yield* Ref.set(lastTurnRoute, null);
+                yield* Ref.set(lastTurnAnchor, null);
               }),
             );
+            yield* syncSessionNoticeWatcher(candidate.sessionId, "new");
           },
         );
 
@@ -10277,6 +10412,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         );
         yield* Ref.set(loadingSessionId, null);
         yield* setActiveSessionSetup(started);
+        yield* syncSessionNoticeWatcher(
+          started.sessionId,
+          input.initialNativeThreadId === undefined || Result.isFailure(initialStart)
+            ? "new"
+            : "existing",
+        );
         rememberTerminalEnvironment(started.sessionId, yield* readMcpContext(input.threadId));
         yield* runtime.drainEvents;
         const steersWithPrompt = flavor.steersWithPrompt?.(started.initializeResult) === true;
@@ -11738,6 +11879,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           yield* Ref.set(runtimeRestartRequired, false);
           yield* Ref.set(activeSessionId, null);
           yield* Ref.set(resumedSessionAwaitingFirstPrompt, null);
+          yield* syncSessionNoticeWatcher(null, "existing");
           yield* Ref.set(activeSessionSetup, null);
           yield* resetPublishedCatalogKey;
           yield* Ref.set(activeSelection, null);
@@ -12136,6 +12278,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               yield* Ref.set(activeSessionId, activated.sessionId);
               yield* Ref.set(loadingSessionId, null);
               yield* setActiveSessionSetup(activated);
+              yield* syncSessionNoticeWatcher(activated.sessionId, "existing");
               // An activation reply can lack a usable model list. After a failed configure, the
               // next send activates again instead of reusing that list.
               yield* configureSession(
@@ -12382,6 +12525,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               });
             }
             yield* Ref.set(activeTurn, context);
+            yield* Ref.set(lastTurnAnchor, {
+              sessionId: context.nativeThreadId,
+              threadId: turnInput.threadId,
+              runId: turnInput.runId,
+              rootNodeId: turnInput.rootNodeId,
+              providerThreadId: turnInput.providerThread.id,
+              providerTurnId: context.providerTurnId,
+            });
             yield* Ref.set(stoppedRunQuarantine, false);
             const runningTurn = providerTurnPayload(context, "running", null);
             yield* emitProviderEvent({
@@ -13168,6 +13319,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     yield* Ref.set(activeSessionId, activated.sessionId);
                     yield* Ref.set(loadingSessionId, null);
                     yield* setActiveSessionSetup(activated);
+                    yield* syncSessionNoticeWatcher(activated.sessionId, "existing");
                     const nextSelection = threadInput.modelSelection ?? input.modelSelection;
                     const nextRuntimePolicy = threadInput.runtimePolicy ?? input.runtimePolicy;
                     yield* configureSession(activated, nextSelection, nextRuntimePolicy).pipe(
@@ -13810,6 +13962,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     yield* Ref.set(activeSessionId, activated.sessionId);
                     yield* Ref.set(loadingSessionId, null);
                     yield* setActiveSessionSetup(activated);
+                    yield* syncSessionNoticeWatcher(activated.sessionId, "existing");
                     yield* Ref.set(activeSelection, null);
                     yield* Ref.set(activeInteractionMode, null);
                   }
@@ -13946,6 +14099,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   );
                   yield* Ref.set(activeSessionId, forked.sessionId);
                   yield* setActiveSessionSetup(forked);
+                  yield* syncSessionNoticeWatcher(forked.sessionId, "existing");
                   yield* Ref.set(activeSelection, null);
                   yield* Ref.set(activeInteractionMode, null);
                   itemIdentityVersion = 2;

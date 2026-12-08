@@ -13982,5 +13982,62 @@
   "88ce790ab2ad728f": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "41c31c6ea26aba37": "Organisera",
-  "cdba86ce40c29852": "Lämna över"
+  "cdba86ce40c29852": "Lämna över",
+  "c71cf520fca0ad2c": [
+    "Visa ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " till"],
+        "other": [["count"], " till"]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Blockerare",
+  "37244fc49234a3b7": "Anmärkning",
+  "0fbf8eac3a004215": "Detalj",
+  "f9576ccdaf817b0c": "Anteckning",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " blockerare"],
+        "other": [["count"], " blockerare"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anmärkning"],
+        "other": [["count"], " anmärkningar"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " detalj"],
+        "other": [["count"], " detaljer"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anteckning"],
+        "other": [["count"], " anteckningar"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Rådgivare",
+  "081f10ffebb1d624": [["heading"], " från ", ["source"]]
 }

@@ -14185,5 +14185,62 @@
   "88ce790ab2ad728f": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
   "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
   "41c31c6ea26aba37": "Organiser",
-  "cdba86ce40c29852": "Transférer"
+  "cdba86ce40c29852": "Transférer",
+  "c71cf520fca0ad2c": [
+    "Afficher ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " de plus"],
+        "other": [["count"], " de plus"]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Bloquant",
+  "37244fc49234a3b7": "Point d'attention",
+  "0fbf8eac3a004215": "Détail",
+  "f9576ccdaf817b0c": "Note",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bloquant"],
+        "other": [["count"], " bloquants"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " point d'attention"],
+        "other": [["count"], " points d'attention"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " détail"],
+        "other": [["count"], " détails"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Conseiller",
+  "081f10ffebb1d624": [["heading"], " de ", ["source"]]
 }

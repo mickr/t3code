@@ -15232,5 +15232,66 @@
   "88ce790ab2ad728f": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
   "b751a2090c6d9411": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
   "41c31c6ea26aba37": "Organizuj",
-  "cdba86ce40c29852": "Przekaż"
+  "cdba86ce40c29852": "Przekaż",
+  "c71cf520fca0ad2c": [
+    "Pokaż jeszcze ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"]],
+        "other": [["count"]]
+      }
+    ]
+  ],
+  "ad9126a758fb2372": "Bloker",
+  "37244fc49234a3b7": "Zastrzeżenie",
+  "0fbf8eac3a004215": "Drobiazg",
+  "f9576ccdaf817b0c": "Uwaga",
+  "e90cc71430ff75a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bloker"],
+        "few": [["count"], " blokery"],
+        "other": [["count"], " blokerów"]
+      }
+    ]
+  ],
+  "9606adafb1906dbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zastrzeżenie"],
+        "few": [["count"], " zastrzeżenia"],
+        "other": [["count"], " zastrzeżeń"]
+      }
+    ]
+  ],
+  "1bffa658336b4f33": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " drobiazg"],
+        "few": [["count"], " drobiazgi"],
+        "other": [["count"], " drobiazgów"]
+      }
+    ]
+  ],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uwaga"],
+        "few": [["count"], " uwagi"],
+        "other": [["count"], " uwag"]
+      }
+    ]
+  ],
+  "be07ef1a4685548d": "Doradca",
+  "081f10ffebb1d624": [["heading"], " od ", ["source"]]
 }
