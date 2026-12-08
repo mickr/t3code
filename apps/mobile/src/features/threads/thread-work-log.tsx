@@ -98,7 +98,10 @@ import {
   type ThreadWorkGroupScrollPosition,
 } from "./thread-feed-scroll-position";
 import {
+  ADVISORY_COLLAPSE_THRESHOLD,
+  advisorySeverityLabel,
   resolveWorkEntryToolPresentation,
+  summarizeAdvisory,
   toolGroupAction,
   type ToolGroupSummaryKind,
   workEntryViewedImagePath,
@@ -1066,6 +1069,147 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       : null,
   );
   const failureItem = row.projectedItem.item;
+  if (
+    failureItem.type === "system_notice" &&
+    failureItem.advisory !== undefined &&
+    failureItem.advisory.notes.length > 0
+  ) {
+    const summary = summarizeAdvisory(failureItem.advisory, messages);
+    const collapsible = summary.notes.length > ADVISORY_COLLAPSE_THRESHOLD;
+    const visibleNotes =
+      collapsible && !expanded
+        ? summary.notes.slice(0, ADVISORY_COLLAPSE_THRESHOLD)
+        : summary.notes;
+    const hiddenCount = summary.notes.length - visibleNotes.length;
+    const headingText = summary.headingParts.map((entry) => entry.label).join(" · ");
+    const iconName =
+      summary.severity === "blocker"
+        ? "exclamationmark.circle"
+        : summary.severity === "concern"
+          ? "exclamationmark.triangle"
+          : "info.circle";
+    const accentClassName =
+      summary.severity === "blocker"
+        ? "accent-danger-foreground"
+        : summary.severity === "concern"
+          ? "accent-warning-foreground"
+          : undefined;
+    const cardSurfaceClassName =
+      summary.severity === "blocker"
+        ? "border-danger-foreground/30 bg-danger-foreground/5"
+        : summary.severity === "concern"
+          ? "border-warning-foreground/30 bg-warning-foreground/5"
+          : "border-border bg-card";
+    const headingToneClassName =
+      summary.severity === "blocker"
+        ? "text-adaptive-rose-600-400"
+        : summary.severity === "concern"
+          ? "text-warning-foreground"
+          : "text-foreground";
+    return (
+      <WorkLogPressable
+        accessibilityLabel={gt`${{ heading: headingText }} from ${{ source: summary.sourceLabel }}`}
+        accessibilityHint={gt`Long press to copy.`}
+        onLongPress={() => props.onCopyRow({ row, fetchedItem: null, isRead: false })}
+      >
+        <View className={cn("flex-1 gap-2 rounded-xl border px-3 py-2.5", cardSurfaceClassName)}>
+          <View className="flex-row items-center gap-1.5">
+            <WorkLogIconSlot>
+              <WorkLogIcon
+                icon={iconName}
+                color={props.iconSubtleColor}
+                colorClassName={accentClassName}
+              />
+            </WorkLogIconSlot>
+            <Text className={cn("min-w-0 flex-1 font-t3-medium text-xs", headingToneClassName)}>
+              {headingText}
+            </Text>
+            {props.copied ? (
+              <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
+                <T>Copied</T>
+              </Text>
+            ) : null}
+            <Text className="shrink-0 text-xs text-foreground-muted">{summary.sourceLabel}</Text>
+          </View>
+          {visibleNotes.map((entry, index) => {
+            const noteAdvisor =
+              summary.showPerNoteAdvisor &&
+              entry.advisor !== undefined &&
+              entry.advisor !== "default"
+                ? entry.advisor
+                : null;
+            const noteIcon =
+              entry.severity === "blocker"
+                ? "exclamationmark.circle"
+                : entry.severity === "concern"
+                  ? "exclamationmark.triangle"
+                  : "info.circle";
+            const noteAccent =
+              entry.severity === "blocker"
+                ? "accent-danger-foreground"
+                : entry.severity === "concern"
+                  ? "accent-warning-foreground"
+                  : undefined;
+            return (
+              <View
+                key={entry.key}
+                className={cn(
+                  "flex-row items-start gap-2",
+                  index > 0 && "border-t border-border/50 pt-2",
+                )}
+              >
+                {summary.notes.length > 1 ? (
+                  <View className="pt-0.5">
+                    <WorkLogIcon
+                      icon={noteIcon}
+                      color={props.iconSubtleColor}
+                      colorClassName={noteAccent}
+                    />
+                  </View>
+                ) : null}
+                <View className="min-w-0 flex-1 gap-0.5">
+                  {noteAdvisor !== null ? (
+                    <Text className="font-t3-medium text-xs text-foreground-muted">
+                      {noteAdvisor}
+                    </Text>
+                  ) : null}
+                  <Text
+                    selectable
+                    accessibilityLabel={
+                      summary.notes.length > 1
+                        ? `${advisorySeverityLabel(entry.severity, messages)}: ${entry.note}`
+                        : entry.note
+                    }
+                    className="text-sm leading-5 text-foreground"
+                  >
+                    {entry.note}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+          {collapsible ? (
+            <Pressable
+              onPress={() => props.onToggleRow(row.id, props.anchorKey)}
+              className="self-start pt-0.5"
+            >
+              <Text className="font-t3-medium text-xs text-foreground-muted">
+                {expanded
+                  ? gt`Show fewer`
+                  : gt`Show ${plural(
+                      { count: hiddenCount },
+                      {
+                        one: part`${{ count: hiddenCount }} more`,
+                        other: part`${{ count: hiddenCount }} more`,
+                      },
+                    )}`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </WorkLogPressable>
+    );
+  }
   if (failureItem.type === "error" && failureItem.status === "failed") {
     const warning = failureItem.failure.class === "usage_limit";
     const timestamp = new Date(row.createdAt);
