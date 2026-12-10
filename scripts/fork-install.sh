@@ -25,6 +25,7 @@ APP_ID="local.mickr.t3code.fork"
 APP_NAME="T3 Code.app"
 INSTALL_DIR="/Applications"
 PNPM=(npx -y pnpm@12.14.0)
+[ -d "$HOME/.cargo/bin" ] && export PATH="$HOME/.cargo/bin:$PATH"
 
 git -C "$REPO" fetch --quiet origin
 if [ ! -d "$WORKTREE" ]; then
