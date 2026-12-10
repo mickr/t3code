@@ -4,12 +4,12 @@
 #   scripts/fork-install.sh [ref] [--open]
 #
 # The build runs in its own worktree (it stamps the version into package.json files), from
-# `mickr/main` unless a ref is given. A `-fork.` version makes the app "T3 Code" with its own
+# `origin/main` unless a ref is given. A `-fork.` version makes the app "T3 Code" with its own
 # app id, data in ~/.t3-fork and auto-update off, so it never touches the stock app.
 # Releases for other Macs come from .github/workflows/fork-release.yml on every push to main.
 set -euo pipefail
 
-REF="mickr/main"
+REF="origin/main"
 OPEN=false
 for arg in "$@"; do
   case "$arg" in
@@ -26,7 +26,7 @@ APP_NAME="T3 Code.app"
 INSTALL_DIR="/Applications"
 PNPM=(npx -y pnpm@12.14.0)
 
-git -C "$REPO" fetch --quiet mickr
+git -C "$REPO" fetch --quiet origin
 if [ ! -d "$WORKTREE" ]; then
   git -C "$REPO" worktree add --quiet --detach "$WORKTREE" "$REF"
 fi
