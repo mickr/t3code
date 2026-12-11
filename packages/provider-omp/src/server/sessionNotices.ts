@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Tails OMP session JSONL files directly with Node fs watchers and byte-offset reads at the adapter boundary.
 
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Tests write real temp OMP session JSONL files to exercise the watcher.
 
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
